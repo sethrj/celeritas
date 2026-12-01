@@ -18,8 +18,12 @@ celeritas_setup_tests(SERIAL
   LINK_LIBRARIES testcel_core Celeritas::corecel
 )
 
+# Tests marked with _needs_device must compile without GPU but exclusively have
+# tests that require GPU: running without an active device results in failure
 if(CELER_DISABLE_DEVICE)
-  set(_needs_device DISABLE)
+  set(_needs_device GPU DISABLE)
+else()
+  set(_needs_device GPU)
 endif()
 
 #-----------------------------------------------------------------------------#
@@ -158,7 +162,7 @@ celeritas_add_test(sys/ScopedSignalHandler.test.cc)
 celeritas_add_test(sys/ScopeExit.test.cc)
 celeritas_add_test(sys/Stopwatch.test.cc ADDED_TESTS _stopwatch)
 set_tests_properties(${_stopwatch} PROPERTIES LABELS "nomemcheck")
-celeritas_add_test(sys/StreamTimer.test.cc GPU _needs_device)
+celeritas_add_test(sys/StreamTimer.test.cc ${_needs_device})
 celeritas_add_test(sys/Version.test.cc)
 
 
