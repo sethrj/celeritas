@@ -123,6 +123,16 @@ $ podman-hpc run --rm -it --user 0 \
     celeritas-buildcache
 ```
 
+Or with apptainer:
+```console
+$ mkdir -p $SCRATCHDIR/celeritas-opt-ci
+$ apptainer run --containall \
+    --bind "$PWD:/celeritas:ro" \
+    --bind "$SCRATCHDIR/celeritas-opt-ci:/scratch/celeritas/opt-ci" \
+    --env-file \~/.config/secrets/buildcache.env \
+    /auto/projects/celeritas/cache/celeritas-buildcache.sif
+```
+
 Notes:
 - The entrypoint refuses to run if the Spack commits in the image differ from
   the ones pinned in the mounted `.github/actions/setup-spack/action.yml`, so

@@ -66,3 +66,5 @@ convert spack-base-ubuntu24
 convert buildcache
 push spack-base-ubuntu24
 push buildcache
+mv "${OUTPUT_DIR}/buildcache-${TAG}.sif" /auto/projects/celeritas/cache/
+ln -fs "buildcache-${TAG}.sif" /auto/projects/celeritas/cache/buildcache.sif
