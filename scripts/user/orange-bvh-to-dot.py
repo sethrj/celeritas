@@ -8,7 +8,7 @@ Behavior:
 
 1. ``-u/--universe``: write a DOT file for selected universe IDs,
 2. ``-a/--all``: write a DOT file for all universes,
-3. Neither ``-u/--universe`` nor ``-a/--all``: print univers-wise diagnostics
+3. Neither ``-u/--universe`` nor ``-a/--all``: print universe-wise diagnostics
    only.
 
 For a single universe, ``-o/--output`` is the output filename (with ``.dot``
@@ -41,20 +41,6 @@ from orange_utils import (
     make_volume_formatter,
 )
 
-# Fill colors by internal-node plane relationship and leaf type
-_FILL_COLORS = {
-    "disparate": "#90fc94",
-    "slight": "#fcf290",
-    "medium": "#fcd690",
-    "large": "#fcb090",
-    "complete": "#fc9090",
-    "leaf": "lightgray",
-}
-
-_SLIGHT_REL = 1e-2
-_MEDIUM_REL = 1e-1
-_COMPLETE_REL = 1 - 1e-2
-
 # Outline colors by partition axis (x/y/z)
 _AXIS_COLORS = {
     "x": "darkred",
@@ -67,16 +53,16 @@ def fill_node(overlap):
     """
     Determine what fill color to use based on overlap fraction.
     """
-    if overlap == 0.0:
-        return _FILL_COLORS["disparate"]
-    elif overlap < _SLIGHT_REL:
-        return _FILL_COLORS["slight"]
-    elif overlap < _MEDIUM_REL:
-        return _FILL_COLORS["medium"]
-    elif overlap < _COMPLETE_REL:
-        return _FILL_COLORS["large"]
+    if overlap < 1e-3:
+        return "#77f77b"
+    elif overlap < 0.05:
+        return "#bdfc90"
+    elif overlap < 0.5:
+        return "#dbdb6e"
+    elif overlap < 1 - 1e-2:
+        return "#dfa15f"
     else:
-        return _FILL_COLORS["complete"]
+        return "#e67373"
 
 
 def calc_overlap(bbox_a, bbox_b):
@@ -141,9 +127,10 @@ def dump_dot(universe_id, tree, out, volume_names=None):
                 f'color="{axis_color}" penwidth=3]\n'
             )
             for side, bbox in zip(("lo", "hi"), bboxes):
+                bbox_str = format_bbox(bbox)
+                fill_str = LEAF_COLOR
                 out.write(
-                    f'  n{i}_{side} [label="{side} bbox:\\l{format_bbox(bbox)}" '
-                    f'fillcolor="{_FILL_COLORS["leaf"]}"]\n'
+                    f'  n{i}_{side} [label="{bbox_str}" fillcolor="{fill_str}"]\n'
                 )
         else:
             assert node[0] == "l"
@@ -151,7 +138,7 @@ def dump_dot(universe_id, tree, out, volume_names=None):
                 label = format_volume(volume_id, f"vol={volume_id}")
                 out.write(
                     f'  n{i}_v{primitive_index} [label="{label}" '
-                    f'fillcolor="{_FILL_COLORS["leaf"]}"]\n'
+                    f'fillcolor="{LEAF_COLOR}"]\n'
                 )
 
     for i, node in enumerate(tree):

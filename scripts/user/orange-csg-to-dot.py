@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from itertools import count, repeat
 from typing import Any
 
-from orange_utils import load_json, load_volume_names, make_volume_formatter
+from orange_utils import load_volume_names, make_volume_formatter
 
 
 def visit_csg_tree(tree: list, root_node: int, visited_nodes: set, visited_edges: set):
@@ -77,7 +77,7 @@ class DotGenerator:
     def __enter__(self):
         self.write("""\
 strict digraph {
-rankdir=TB
+rankdir=LR
 node [shape=box]
 """)
         return self
