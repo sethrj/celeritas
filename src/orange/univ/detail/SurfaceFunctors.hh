@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "corecel/Config.hh"
+
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/cont/Array.hh"
@@ -76,6 +78,30 @@ struct CalcSafetyDistance
 
 //---------------------------------------------------------------------------//
 /*!
+ * Hide a value from the optimizer so it cannot be hoisted out of loops.
+ *
+ * When visiting every surface of a volume, the (loop-invariant) position and
+ * direction would otherwise let the compiler precompute and hold live, across
+ * the whole loop, every term that any surface type might need.
+ */
+CELER_FORCEINLINE_FUNCTION Real3 opaque_copy(Real3 const& v)
+{
+    Real3 result = v;
+#if CELER_DEVICE_COMPILE
+    for (real_type& x : result)
+    {
+#    if CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE
+        asm volatile("" : "+d"(x));
+#    else
+        asm volatile("" : "+f"(x));
+#    endif
+    }
+#endif
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Fill an array with valid distances-to-intersection.
  *
  * \tparam F Predicate for returning whether the distance is allowable
@@ -108,7 +134,8 @@ class CalcIntersections
     {
         if constexpr (S::surface_type() != SurfaceType::inv)
         {
-            this->intersect(surf.calc_intersection_input(pos_, dir_));
+            this->intersect(surf.calc_intersection_input(opaque_copy(pos_),
+                                                         opaque_copy(dir_)));
         }
         else
         {
