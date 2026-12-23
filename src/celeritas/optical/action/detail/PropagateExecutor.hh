@@ -26,6 +26,12 @@ namespace detail
  */
 struct PropagateExecutor
 {
+    //! Launch bounds: navigation is register-heavy, so use smaller blocks
+    //! and require at least 32 resident warps per SM (about 64 registers per
+    //! thread on CUDA) instead of the default CELERITAS_MAX_BLOCK_SIZE
+    static constexpr int max_block_size = 128;
+    static constexpr int min_warps_per_eu = 32;
+
     inline CELER_FUNCTION void operator()(CoreTrackView& track);
 };
 
