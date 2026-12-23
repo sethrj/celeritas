@@ -20,10 +20,10 @@ the ``.csg.json`` files.
 
 """
 
-from itertools import count, repeat
-from contextlib import contextmanager
 import json
 import sys
+from contextlib import contextmanager
+from itertools import count, repeat
 from typing import Any
 
 
@@ -198,13 +198,43 @@ def write_tree(gen, csg_unit: dict[str, Any], args):
             gen.write_edge(i, value, is_edge_visited)
 
 
-def write_volumes(gen, volumes: dict[str, Any]):
+def make_volume_formatter(volumes):
+    if isinstance(volumes, list):
+        return lambda i, label: volumes[i] if i < len(volumes) else label
+
+    if isinstance(volumes, dict):
+        impl_names = volumes.get("impl_volumes")
+        if impl_names:
+            return lambda i, label: impl_names[i] if i < len(impl_names) else label
+
+        entries = volumes.get("volumes")
+        if entries:
+
+            def format_canonical_volume(i, label):
+                if i == 0:
+                    return label
+                if i > len(entries):
+                    return label
+                name = entries[i - 1]
+                if i < len(entries):
+                    return f"{name} (V{i - 1}/VI{i})"
+                return f"{name} (V{i - 1}/VI0)"
+
+            return format_canonical_volume
+
+    return lambda i, label: label
+
+
+def write_volumes(gen, volumes: dict[str, Any], volume_names=None):
     if not volumes:
         return
 
+    format_volume = make_volume_formatter(volume_names)
     with gen.write_volumes() as write_volume:
-        for v in volumes:
-            write_volume(v["csg_node"], v.get("label"))
+        for i, v in enumerate(volumes):
+            label = v.get("label")
+            label = format_volume(i, label)
+            write_volume(v["csg_node"], label)
 
 
 def run(infile, outfile, gencls, args):
@@ -243,7 +273,7 @@ def run(infile, outfile, gencls, args):
 
         write_tree(gen, csg_unit, args)
         if vols:
-            write_volumes(gen, vols)
+            write_volumes(gen, vols, args.volumes)
 
 
 def main():
@@ -268,9 +298,19 @@ def main():
         "--print-surface", action="store_true", help="print surface definitions"
     )
     parser.add_argument(
+        "-v",
+        "--volumes",
+        default=None,
+        help="Optional JSON volume-name listing",
+    )
+    parser.add_argument(
         "-o", "--output", default=None, help="Output filename (empty for stdout)"
     )
     args = parser.parse_args()
+
+    if args.volumes:
+        with open(args.volumes) as f:
+            args.volumes = json.load(f)
 
     if args.input == "-":
         infile = sys.stdin

@@ -106,7 +106,32 @@ std::vector<std::string> Runner::get_impl_volumes(Geometry g) const&
     std::vector<std::string> result(geo.impl_volumes().size());
     for (auto i : range<ImplVolumeId::size_type>(result.size()))
     {
-        result[i] = geo.impl_volumes().at(ImplVolumeId{i}).name;
+        ImplVolumeId impl_id{i};
+        result[i] = geo.impl_volumes().at(impl_id).name;
+
+        if (g == Geometry::orange)
+        {
+            auto orange
+                = std::dynamic_pointer_cast<OrangeParams const>(geo_cache_[g]);
+            CELER_ASSERT(orange);
+            if (auto vol = orange->volume_id(impl_id))
+            {
+                auto vp = orange->volumes();
+                CELER_ASSERT(vp);
+                result[i] = vp->volume_labels().at(vol).name;
+                if (auto vi = orange->volume_instance_id(impl_id))
+                {
+                    result[i] += " (V" + std::to_string(vol.unchecked_get())
+                                 + "/VI" + std::to_string(vi.unchecked_get())
+                                 + ")";
+                }
+                else
+                {
+                    result[i] += " (V" + std::to_string(vol.unchecked_get())
+                                 + ")";
+                }
+            }
+        }
     }
     return result;
 }

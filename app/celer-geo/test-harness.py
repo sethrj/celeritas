@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 """Run celer-geo as part of a CMake-based test harness."""
 
-from itertools import count
 import json
 import subprocess
 from dataclasses import dataclass
+from itertools import count
 from os import environ, getcwd
-from sys import exit, stderr
 from pathlib import Path
+from sys import exit, stderr
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -212,6 +211,7 @@ def run_main_test(config: Config, run_celer_geo: CelerGeoDriver) -> int:
             "image": IMAGES[config.model_path.stem],
             "volumes": True,
             "bin_file": str(config.make_problem_path(".orange.bin")),
+            "geometry": "orange",
         },
         {
             "_cmd": "trace",
@@ -242,6 +242,7 @@ def run_main_test(config: Config, run_celer_geo: CelerGeoDriver) -> int:
     if "geant4" in run_celer_geo.enabled_deps:
         g4orgopt["config"] = g4cfg = config.make_problem_path(".g4orgconf.json")
         env["G4ORG_OPTIONS"] = str(g4cfg)
+        env["ORANGE_BVH_STRUCTURE"] = "1"
 
         for k in ["csg", "org", "objects"]:
             path = config.make_problem_path(f".{k}.json")
@@ -264,6 +265,41 @@ def run_main_test(config: Config, run_celer_geo: CelerGeoDriver) -> int:
             assert outpath.exists(), outpath
             with open(outpath) as f:
                 g4org_debug_out[k] = json.load(f)
+
+    bvh_path = config.make_problem_path(".bvh.json")
+    volumes_path = config.make_problem_path(".volumes.json")
+    bvh_path.unlink(missing_ok=True)
+    volumes_path.unlink(missing_ok=True)
+    volume_params = None
+    impl_volumes = None
+
+    for line in out_lines:
+        result = decode_line(line)
+        if "bvh_metadata" in result:
+            bvh_metadata = result["bvh_metadata"]
+            with open(bvh_path, "w") as f:
+                json.dump(bvh_metadata, f)
+        if (
+            "trace" in result
+            and "volumes" in result
+            and isinstance(result["volumes"], list)
+        ):
+            impl_volumes = result["volumes"]
+        if {"world", "children", "instance_to_volume"} <= result.keys():
+            volume_params = result
+
+    if volume_params is not None:
+        if impl_volumes is not None:
+            volume_params["impl_volumes"] = impl_volumes
+        with open(volumes_path, "w") as f:
+            json.dump(volume_params, f)
+
+    if g4orgopt:
+        assert config.make_problem_path(".csg.json").exists()
+    if "ORANGE_BVH_STRUCTURE" in env:
+        assert bvh_path.exists()
+    if "geant4" in run_celer_geo.enabled_deps:
+        assert volumes_path.exists()
 
     if perfetto_path is not None:
         assert perfetto_path.exists()
