@@ -26,6 +26,8 @@ from contextlib import contextmanager
 from itertools import count, repeat
 from typing import Any
 
+from orange_utils import load_json, load_volume_names, make_volume_formatter
+
 
 def visit_csg_tree(tree: list, root_node: int, visited_nodes: set, visited_edges: set):
     """
@@ -198,33 +200,6 @@ def write_tree(gen, csg_unit: dict[str, Any], args):
             gen.write_edge(i, value, is_edge_visited)
 
 
-def make_volume_formatter(volumes):
-    if isinstance(volumes, list):
-        return lambda i, label: volumes[i] if i < len(volumes) else label
-
-    if isinstance(volumes, dict):
-        impl_names = volumes.get("impl_volumes")
-        if impl_names:
-            return lambda i, label: impl_names[i] if i < len(impl_names) else label
-
-        entries = volumes.get("volumes")
-        if entries:
-
-            def format_canonical_volume(i, label):
-                if i == 0:
-                    return label
-                if i > len(entries):
-                    return label
-                name = entries[i - 1]
-                if i < len(entries):
-                    return f"{name} (V{i - 1}/VI{i})"
-                return f"{name} (V{i - 1}/VI0)"
-
-            return format_canonical_volume
-
-    return lambda i, label: label
-
-
 def write_volumes(gen, volumes: dict[str, Any], volume_names=None):
     if not volumes:
         return
@@ -309,8 +284,7 @@ def main():
     args = parser.parse_args()
 
     if args.volumes:
-        with open(args.volumes) as f:
-            args.volumes = json.load(f)
+        args.volumes = load_volume_names(args.volumes)
 
     if args.input == "-":
         infile = sys.stdin

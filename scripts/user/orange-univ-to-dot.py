@@ -26,9 +26,10 @@ Behavior:
     ./orange-univ-to-dot.py out.json -u 3 -o universes.dot
 """
 
-import json
 import sys
 from textwrap import dedent
+
+from orange_utils import find_embedded, get_orange_output, load_json
 
 # Fill colors by universe type
 _FILL_COLORS = {
@@ -42,18 +43,6 @@ _EDGE_COLORS = {
     "translation": "blue",
     "transformation": "darkred",
 }
-
-
-def find_embedded(structure, root_id):
-    """Find all universes embedded in the universe given by root_id."""
-    result = set()
-    stack = [root_id]
-    while stack:
-        uid = stack.pop()
-        if uid not in result:
-            result.add(uid)
-            stack.extend(d[1] for d in structure[uid]["daughters"])
-    return result
 
 
 def dump_dot(univ_data, uids, out):
@@ -115,16 +104,8 @@ def write_diagnostic(outfile, univ_data):
 
 
 def run(args):
-    with open(args.input) as f:
-        data = json.load(f)
-
-    if "internal" in data:
-        print("Assuming app output was given rather than ORANGE output")
-        orange = data["internal"]["orange"]
-    else:
-        orange = data["orange_stats"]
-
-    univ_data = orange["univ_metadata"]
+    data = load_json(args.input)
+    univ_data = get_orange_output(data, "univ_metadata")
     if "structure" not in univ_data:
         sys.exit("Universe structure is missing: run with ORANGE_UNIV_STRUCTURE=1")
 

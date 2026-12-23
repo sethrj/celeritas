@@ -30,10 +30,16 @@ directory if it ends with ``/``.
     ./orange-bvh-to-dot.py out.json
 """
 
-import json
 import sys
 from pathlib import Path
 from textwrap import dedent
+
+from orange_utils import (
+    get_orange_output,
+    load_json,
+    load_volume_names,
+    make_volume_formatter,
+)
 
 # Fill colors by internal-node plane relationship and leaf type
 _FILL_COLORS = {
@@ -98,45 +104,6 @@ def calc_overlap(bbox_a, bbox_b):
     return overlap_vol / min(vol_a, vol_b)
 
 
-def load_volume_names(filename):
-    if filename is None:
-        return None
-    with open(filename) as f:
-        data = json.load(f)
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict):
-        if "volumes" in data:
-            return data
-    raise RuntimeError("Unknown volume-name format")
-
-
-def format_volume_label(volume_names, volume_id):
-    name = None
-    if isinstance(volume_names, list) and volume_id < len(volume_names):
-        name = volume_names[volume_id]
-    elif isinstance(volume_names, dict):
-        impl_names = volume_names.get("impl_volumes")
-        if impl_names and volume_id < len(impl_names):
-            name = impl_names[volume_id]
-        else:
-            entries = volume_names.get("volumes")
-            if volume_id == 0:
-                name = None
-            elif entries and volume_id <= len(entries):
-                name = entries[volume_id - 1]
-                if volume_id < len(entries):
-                    name += f" (V{volume_id - 1}/VI{volume_id})"
-                else:
-                    name += f" (V{volume_id - 1}/VI0)"
-    if name:
-        if name:
-            if " (" in name:
-                return name
-            return f"{name} (V{volume_id})"
-    return f"vol={volume_id}"
-
-
 def dump_dot(universe_id, tree, out, volume_names=None):
 
     def format_bbox(bbox):
@@ -159,6 +126,8 @@ def dump_dot(universe_id, tree, out, volume_names=None):
         """)
     )
 
+    format_volume = make_volume_formatter(volume_names)
+
     for i, node in enumerate(tree):
         if node[0] == "i":
             axis, children, bboxes = node[1:]
@@ -179,8 +148,9 @@ def dump_dot(universe_id, tree, out, volume_names=None):
         else:
             assert node[0] == "l"
             for primitive_index, volume_id in enumerate(node[1]):
+                label = format_volume(volume_id, f"vol={volume_id}")
                 out.write(
-                    f'  n{i}_v{primitive_index} [label="{format_volume_label(volume_names, volume_id)}" '
+                    f'  n{i}_v{primitive_index} [label="{label}" '
                     f'fillcolor="{_FILL_COLORS["leaf"]}"]\n'
                 )
 
@@ -212,22 +182,9 @@ def write_diagnostic(outfile, bvh_data):
 
 
 def run(args):
-    with open(args.input) as f:
-        data = json.load(f)
-
+    data = load_json(args.input)
     volume_names = load_volume_names(args.volumes)
-
-    if "internal" in data:
-        print("Assuming app output was given rather than ORANGE output")
-        bvh_data = data["internal"]["orange"]["bvh_metadata"]
-    elif "orange_stats" in data:
-        print("Assuming orange stats output")
-        bvh_data = data["orange_stats"]["bvh_metadata"]
-    elif "structure" in data:
-        print("Assuming raw bvh output output")
-        bvh_data = data
-    else:
-        raise RuntimeError("Unknown format for input JSON file")
+    bvh_data = get_orange_output(data, "bvh_metadata")
 
     if args.universe:
         uids = args.universe
