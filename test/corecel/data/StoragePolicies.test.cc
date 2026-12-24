@@ -53,6 +53,14 @@ TYPED_TEST_SUITE(StoragePoliciesTest, OwnershipTypes, );
 TYPED_TEST(StoragePoliciesTest, outer)
 {
     EXPECT_EQ(6.0, this->policy.get(&Outer::value));
+
+    if constexpr (TestFixture::W == Ownership::const_reference)
+    {
+        // Only the reference policy can be constructed from a pointer
+        ConstRefPolicy<Outer> from_ptr{&this->record};
+        EXPECT_EQ(6.0, from_ptr.get(&Outer::value));
+        EXPECT_EQ(5, from_ptr.sub(&Outer::inner).get(&Inner::b));
+    }
 }
 
 //---------------------------------------------------------------------------//
