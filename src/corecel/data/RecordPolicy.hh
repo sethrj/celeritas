@@ -178,6 +178,8 @@ class ConstRefPolicy;
  * and implements <code>get(&Record::member)</code> to access a record member
  * by reference.
  *
+ * \par Example
+ *
  * An algorithm class stores the policy and uses nothing else from it:
  * \code
    template<class T, Ownership W>
@@ -194,7 +196,7 @@ class ConstRefPolicy;
        RecordPolicy_t<W, RecordT> policy_;
    };
  * \endcode
- * With \c Ownership::value (setup, in a \c std::variant ) the policy owns a
+ * With \c Ownership::value (e.g., in a \c std::variant ) the policy owns a
  * copy of the record; with \c Ownership::const_reference (runtime) it is one
  * pointer into params data and \c translation() is a cached load.
  */
