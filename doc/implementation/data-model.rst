@@ -97,6 +97,11 @@ Optimized device data access
 
 .. doxygentypedef:: celeritas::LdgSpan
 
+Records
+-------
+
+.. doxygenpage:: records
+
 Storage policies
 ----------------
 

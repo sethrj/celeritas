@@ -20,6 +20,89 @@ class ConstRefPolicy;
 
 //---------------------------------------------------------------------------//
 /*!
+ * \page records Records: fixed-size items in a collection
+ *
+ * A \em record is the basic unit of the Celeritas data model: a small,
+ * fixed-size, trivially copyable struct that describes \em one item (a
+ * material, a grid, a volume, a transform). Records are the \c T in
+ * <code>Collection<T, W, M></code>, and are referenced by an
+ * <code>OpaqueId<Record></code> or <code>ItemId<Record></code>.
+ *
+ * \section records_rules Rules
+ * - A record is plain data with public members and no virtual functions or
+ *   owning pointers, so that it can be copied byte-for-byte to the device.
+ * - It is independent of ownership and memory space: it never holds a
+ *   \c Collection (a "data" struct does that, see below), only indices
+ *   such as \c ItemRange and \c ItemMap into collections that are stored
+ *   alongside it.
+ * - Members are usually default-initialized to a null/invalid state, and a
+ *   record often defines <code>explicit operator bool</code> to check that it
+ *   has been assigned and is internally consistent.
+ * - Derived ("computed") quantities may be stored in the record to avoid
+ *   recalculating them on device.
+ * - A record is not an algorithm. Behavior belongs in a \c View or class
+ *   templated on \c Ownership (see \ref storage_policies ), which wraps the
+ *   record.
+ *
+ * Records are distinguished from the other data classes by size and
+ * granularity. A \em data struct (\c FooParamsData , \c FooStateData ) is
+ * templated on <code>Ownership, MemSpace</code> and aggregates many
+ * collections, which hold records and other values; a \em scalars struct
+ * holds problem-wide values. A \em record describes a single item within a
+ * collection.
+ *
+ * \section records_survey Survey of records
+ *
+ * Flat records hold only values and IDs:
+ * - \c celeritas::optical::WlsMaterialRecord : two real numbers, per material
+ * - \c celeritas::UniformRealDistributionRecord ,
+ *   \c celeritas::NormalDistributionRecord ,
+ *   \c celeritas::UniformBoxDistributionRecord : parameters for a sampling
+ *   distribution (\c IsotropicDistributionRecord is empty)
+ * - \c celeritas::TransformRecord (ORANGE): a type-deleted transform, with an
+ *   enumeration and an offset into a shared array of reals
+ *
+ * Records that reference variable-length data store an \c ItemRange or
+ * \c ItemMap into a collection owned by the enclosing data struct:
+ * - \c celeritas::MaterialRecord , \c celeritas::ElementRecord ,
+ *   \c celeritas::IsotopeRecord : each has values calculated at setup, and
+ *   materials and elements have an \c ItemRange of components
+ * - \c celeritas::NonuniformGridRecord and \c celeritas::UniformGridRecord :
+ *   ranges for the values and (optional) spline derivatives; the latter
+ *   also nests a \c UniformGridData by value
+ * - \c celeritas::VolumeRecord (geocel): a material plus ranges of parent
+ *   and child volume instances
+ * - \c celeritas::optical::SurfacePhysicsRecord : a range plus an \c ItemMap
+ *   from local surface to physics surface
+ * - ORANGE unit data: \c celeritas::LocalVolumeRecord ,
+ *   \c celeritas::SurfacesRecord , \c celeritas::ConnectivityRecord ,
+ *   \c celeritas::OrientedBoundingZoneRecord , and
+ *   \c celeritas::detail::BvhTreeRecord
+ *
+ * Composite records nest other records by value or reference them by
+ * \c ItemId :
+ * - \c celeritas::XsGridRecord holds a lower and upper
+ *   \c UniformGridRecord
+ * - \c celeritas::ScintSpectrumRecord holds a range of
+ *   \c ScintDistributionRecord , each of which points to an optional
+ *   <code>ItemId<NonuniformGridRecord></code>
+ * - \c celeritas::SimpleUnitRecord holds a \c SurfacesRecord and
+ *   \c BvhTreeRecord by value and \c ItemMap s to other records;
+ *   \c RectArrayRecord is its sibling for rectilinear arrays
+ * - \c celeritas::TruncatedDistributionRecord is a template that nests an
+ *   arbitrary distribution record
+ *
+ * Accessing records: \c Collection::operator[] returns a const reference,
+ * except by value when the record type defines an \c ldg overload (see
+ * \ref ldg ). A record that defines \c ldg , or that is composed of
+ * sub-records, should be wrapped by a \c ConstRefPolicy built from a pointer:
+ * see \ref storage_policies .
+ *
+ * \sa \ref collections
+ */
+
+//---------------------------------------------------------------------------//
+/*!
  * \page storage_policies Storage policies: owning and referencing records
  *
  * A class that implements its math once but must work both at setup time and
