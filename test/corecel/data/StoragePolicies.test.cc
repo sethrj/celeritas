@@ -50,16 +50,16 @@ TEST(StoragePoliciesTest, composed_with_ldg)
 
     // Collection returns a temporary for records with ldg: use the pointer
     Outer const* ptr = cref.data().get() + id.get();
-    ConstRefHolder<Outer> holder{ptr};
-    EXPECT_EQ(6.0, holder.get(&Outer::value));
-    EXPECT_EQ(5, holder.get(&Outer::inner, &Inner::b));
+    ConstRefPolicy<Outer> policy{ptr};
+    EXPECT_EQ(6.0, policy.get(&Outer::value));
+    EXPECT_EQ(5, policy.get(&Outer::inner, &Inner::b));
 
     // Sub-record shares the pointer
-    auto inner = holder.sub(&Outer::inner);
+    auto inner = policy.sub(&Outer::inner);
     EXPECT_EQ(4, inner.get(&Inner::a));
     static_assert(sizeof(inner) == sizeof(void*));
 
-    OwningHolder<Outer> owner{*ptr};
+    OwningPolicy<Outer> owner{*ptr};
     EXPECT_EQ(5, owner.get(&Outer::inner, &Inner::b));
     EXPECT_EQ(4, owner.sub(&Outer::inner).get(&Inner::a));
 }

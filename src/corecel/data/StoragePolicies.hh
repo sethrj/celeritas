@@ -16,7 +16,7 @@
 namespace celeritas
 {
 template<class R>
-class ConstRefHolder;
+class ConstRefPolicy;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -24,20 +24,20 @@ class ConstRefHolder;
  *
  * A class that implements its math once but must work both at setup time and
  * on device is templated on an \c Ownership and stores a \em record in a
- * holder chosen by \c RecordHolder_t :
- * - \c Ownership::value uses \c OwningHolder , which stores a copy of the
+ * policy chosen by \c RecordPolicy_t :
+ * - \c Ownership::value uses \c OwningPolicy , which stores a copy of the
  *   record. The object is self-contained, copyable, and comparable, so it can
  *   be built on the host, put in a \c std::variant , and exported with
  *   \c record() .
- * - \c Ownership::const_reference uses \c ConstRefHolder , which is a single
+ * - \c Ownership::const_reference uses \c ConstRefPolicy , which is a single
  *   pointer to a record in params data. Each member access is a cached read
  *   through \c ldg , so only the members that the math needs are loaded.
  *
- * Both holders implement <code>get(&Record::member)</code> (a reference for
+ * Both policies implement <code>get(&Record::member)</code> (a reference for
  * owning, a loaded value for reference) and are constructed from a record.
  * A record that is a composition of other records (a member that is itself a
  * record) can be navigated with <code>get(&Record::sub, &Sub::member)</code>
- * and <code>sub(&Record::sub)</code> , which returns a holder for the
+ * and <code>sub(&Record::sub)</code> , which returns a policy for the
  * sub-record that shares the same pointer. A runtime object can therefore
  * expose component views (a rotation and a translation of a transformation)
  * without storing more than one pointer.
@@ -45,7 +45,7 @@ class ConstRefHolder;
  * Members may have their own \c ldg overload (e.g., \c ItemRange ), which is
  * used when they are loaded. If the \em record type has an \c ldg overload,
  * \c Collection::operator[] returns a temporary rather than a reference, so
- * build the holder from a pointer such as <code>collection.data().get()</code>
+ * build the policy from a pointer such as <code>collection.data().get()</code>
  * instead.
  *
  * \par Demonstration: ORANGE transforms
@@ -92,16 +92,16 @@ class ConstRefHolder;
  *
  * This is the \c Ownership::value policy for classes that can either own
  * their data (e.g., at setup time, in a \c std::variant ) or reference a
- * record in params data (at runtime). The holder is constructed from a record
+ * record in params data (at runtime). The policy is constructed from a record
  * and implements <code>get(&Record::member)</code> to access a record member
  * by reference.
  */
 template<class R>
-class OwningHolder
+class OwningPolicy
 {
   public:
     //! Copy the record
-    explicit CELER_CONSTEXPR_FUNCTION OwningHolder(R const& r) : rec_{r} {}
+    explicit CELER_CONSTEXPR_FUNCTION OwningPolicy(R const& r) : rec_{r} {}
 
     //! Access a record member by reference
     template<class M>
@@ -119,9 +119,9 @@ class OwningHolder
 
     //! Reference a sub-record without copying
     template<class M>
-    CELER_CONSTEXPR_FUNCTION ConstRefHolder<M> sub(M R::* member) const
+    CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::* member) const
     {
-        return ConstRefHolder<M>{&(rec_.*member)};
+        return ConstRefPolicy<M>{&(rec_.*member)};
     }
 
     //! Access the whole record
@@ -135,9 +135,9 @@ class OwningHolder
 /*!
  * Reference a record in global memory.
  *
- * This is the \c Ownership::const_reference policy: the holder is a single
+ * This is the \c Ownership::const_reference policy: the policy is a single
  * pointer, and each member access is a cached load via \c ldg . The
- * referenced record must outlive the holder.
+ * referenced record must outlive the policy.
  *
  * Construct from a pointer (e.g. \c Collection::data() ) rather than the
  * result of \c Collection::operator[] if the record type has its own \c ldg
@@ -146,14 +146,14 @@ class OwningHolder
  * composed record that is a member of this one without another pointer.
  */
 template<class R>
-class ConstRefHolder
+class ConstRefPolicy
 {
   public:
     //! Reference the record
-    explicit CELER_CONSTEXPR_FUNCTION ConstRefHolder(R const& r) : ptr_{&r} {}
+    explicit CELER_CONSTEXPR_FUNCTION ConstRefPolicy(R const& r) : ptr_{&r} {}
 
     //! Reference a record by pointer (must not be null)
-    explicit CELER_CONSTEXPR_FUNCTION ConstRefHolder(R const* p) : ptr_{p} {}
+    explicit CELER_CONSTEXPR_FUNCTION ConstRefPolicy(R const* p) : ptr_{p} {}
 
     //! Load a record member by value
     template<class M>
@@ -171,9 +171,9 @@ class ConstRefHolder
 
     //! Reference a sub-record (shares the pointer)
     template<class M>
-    CELER_CONSTEXPR_FUNCTION ConstRefHolder<M> sub(M R::* member) const
+    CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::* member) const
     {
-        return ConstRefHolder<M>{&(ptr_->*member)};
+        return ConstRefPolicy<M>{&(ptr_->*member)};
     }
 
   private:
@@ -182,25 +182,25 @@ class ConstRefHolder
 
 //---------------------------------------------------------------------------//
 /*!
- * Select a record holder by ownership: value or const reference.
+ * Select a record policy by ownership: value or const reference.
  */
 template<Ownership W, class R>
-struct RecordHolder;
+struct RecordPolicy;
 
 template<class R>
-struct RecordHolder<Ownership::value, R>
+struct RecordPolicy<Ownership::value, R>
 {
-    using type = OwningHolder<R>;
+    using type = OwningPolicy<R>;
 };
 
 template<class R>
-struct RecordHolder<Ownership::const_reference, R>
+struct RecordPolicy<Ownership::const_reference, R>
 {
-    using type = ConstRefHolder<R>;
+    using type = ConstRefPolicy<R>;
 };
 
 template<Ownership W, class R>
-using RecordHolder_t = typename RecordHolder<W, R>::type;
+using RecordPolicy_t = typename RecordPolicy<W, R>::type;
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
