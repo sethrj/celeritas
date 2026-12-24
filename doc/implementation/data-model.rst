@@ -102,10 +102,10 @@ Records
 
 .. doxygenpage:: records
 
-Storage policies
-----------------
+Record policies
+---------------
 
-.. doxygenpage:: storage_policies
+.. doxygenpage:: record_policies
 
 .. _api_containers:
 

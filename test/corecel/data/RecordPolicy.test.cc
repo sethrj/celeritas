@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file corecel/data/StoragePolicies.test.cc
+//! \file corecel/data/RecordPolicy.test.cc
 //---------------------------------------------------------------------------//
-#include "corecel/data/StoragePolicies.hh"
+#include "corecel/data/RecordPolicy.hh"
 
 #include <type_traits>
 
@@ -34,7 +34,7 @@ struct Outer
 //---------------------------------------------------------------------------//
 //! Test fixture templated on ownership
 template<class OwnershipC>
-class StoragePoliciesTest : public ::celeritas::test::Test
+class RecordPolicyTest : public ::celeritas::test::Test
 {
   protected:
     static constexpr Ownership W = OwnershipC::value;
@@ -47,10 +47,10 @@ class StoragePoliciesTest : public ::celeritas::test::Test
 using OwnershipTypes = ::testing::Types<
     std::integral_constant<Ownership, Ownership::value>,
     std::integral_constant<Ownership, Ownership::const_reference>>;
-TYPED_TEST_SUITE(StoragePoliciesTest, OwnershipTypes, );
+TYPED_TEST_SUITE(RecordPolicyTest, OwnershipTypes, );
 
 //---------------------------------------------------------------------------//
-TYPED_TEST(StoragePoliciesTest, outer)
+TYPED_TEST(RecordPolicyTest, outer)
 {
     EXPECT_EQ(6.0, this->policy.get(&Outer::value));
 
@@ -64,7 +64,7 @@ TYPED_TEST(StoragePoliciesTest, outer)
 }
 
 //---------------------------------------------------------------------------//
-TYPED_TEST(StoragePoliciesTest, inner)
+TYPED_TEST(RecordPolicyTest, inner)
 {
     // Sub-record shares the pointer
     auto inner = this->policy.sub(&Outer::inner);

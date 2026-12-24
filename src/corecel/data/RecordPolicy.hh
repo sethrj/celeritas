@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file corecel/data/StoragePolicies.hh
+//! \file corecel/data/RecordPolicy.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -44,7 +44,7 @@ class ConstRefPolicy;
  *   \em members may (e.g., \c ItemRange ), and are loaded through \c ldg when
  *   the record is accessed through a \c ConstRefPolicy .
  * - A record is not an algorithm. Behavior belongs in a \c View or class
- *   templated on \c Ownership (see \ref storage_policies ), which wraps the
+ *   templated on \c Ownership (see \ref record_policies ), which wraps the
  *   record.
  *
  * Records are distinguished from the other data classes by size and
@@ -97,14 +97,14 @@ class ConstRefPolicy;
  *
  * Accessing records: \c Collection::operator[] returns a const reference.
  * A record that is composed of sub-records can be wrapped by a
- * \c ConstRefPolicy : see \ref storage_policies .
+ * \c ConstRefPolicy : see \ref record_policies .
  *
  * \sa \ref collections
  */
 
 //---------------------------------------------------------------------------//
 /*!
- * \page storage_policies Storage policies: owning and referencing records
+ * \page record_policies Record policies: owning and referencing records
  *
  * A class that implements its algorithms once but must work both at setup time
  and
