@@ -97,6 +97,11 @@ Optimized device data access
 
 .. doxygentypedef:: celeritas::LdgSpan
 
+Storage policies
+----------------
+
+.. doxygenpage:: storage_policies
+
 .. _api_containers:
 
 Containers
