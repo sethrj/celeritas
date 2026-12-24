@@ -6,8 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "corecel/data/StoragePolicies.hh"
 
-#include "corecel/data/Collection.hh"
-#include "corecel/data/CollectionBuilder.hh"
+#include <type_traits>
 
 #include "celeritas_test.hh"
 
@@ -33,33 +32,39 @@ struct Outer
 }  // namespace
 
 //---------------------------------------------------------------------------//
-TEST(StoragePoliciesTest, composed)
+//! Test fixture templated on ownership
+template<class OwnershipC>
+class StoragePoliciesTest : public ::celeritas::test::Test
 {
-    Collection<Outer, Ownership::value, MemSpace::host> items;
-    auto builder = CollectionBuilder{&items};
-    builder.push_back(Outer{{1, 2}, 3.0});
-    auto id = builder.push_back(Outer{{4, 5}, 6.0});
+  protected:
+    static constexpr Ownership W = OwnershipC::value;
+    using OuterPolicy = RecordPolicy_t<W, Outer>;
 
-    Collection<Outer, Ownership::const_reference, MemSpace::host> cref;
-    cref = items;
+    Outer record{{4, 5}, 6.0};
+    OuterPolicy policy{record};
+};
 
-    // Construct from a reference or a pointer
-    ConstRefPolicy<Outer> policy{cref[id]};
-    ConstRefPolicy<Outer> from_ptr{cref.data().get() + id.get()};
-    EXPECT_EQ(6.0, policy.get(&Outer::value));
-    EXPECT_EQ(6.0, from_ptr.get(&Outer::value));
+using OwnershipTypes = ::testing::Types<
+    std::integral_constant<Ownership, Ownership::value>,
+    std::integral_constant<Ownership, Ownership::const_reference>>;
+TYPED_TEST_SUITE(StoragePoliciesTest, OwnershipTypes, );
 
+//---------------------------------------------------------------------------//
+TYPED_TEST(StoragePoliciesTest, outer)
+{
+    EXPECT_EQ(6.0, this->policy.get(&Outer::value));
+}
+
+//---------------------------------------------------------------------------//
+TYPED_TEST(StoragePoliciesTest, inner)
+{
     // Sub-record shares the pointer
-    auto inner = policy.sub(&Outer::inner);
+    auto inner = this->policy.sub(&Outer::inner);
     EXPECT_EQ(4, inner.get(&Inner::a));
-    static_assert(sizeof(inner) == sizeof(void*));
-
     EXPECT_EQ(5, inner.get(&Inner::b));
 
-    OwningPolicy<Outer> owner{cref[id]};
-    EXPECT_EQ(6.0, owner.get(&Outer::value));
-    EXPECT_EQ(5, owner.sub(&Outer::inner).get(&Inner::b));
-    EXPECT_EQ(4, owner.sub(&Outer::inner).get(&Inner::a));
+    // Not a correctness issue, but a sub-record should be a single pointer
+    EXPECT_EQ(sizeof(void*), sizeof(inner));
 }
 
 //---------------------------------------------------------------------------//

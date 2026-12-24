@@ -185,21 +185,13 @@ class ConstRefPolicy;
    {
      public:
        using RecordT = TranslationRecord<T>;
-
        explicit Translation(RecordPolicy_t<W, RecordT> policy);
-
        Array<T, 3> transform_up(Array<T, 3> const& pos) const
        {
-           return pos + this->translation();
+           return pos + policy_.get(&RecordT::translation);
        }
-
      private:
        RecordPolicy_t<W, RecordT> policy_;
-
-       Array<T, 3> translation() const
-       {
-           return policy_.get(&RecordT::translation);
-       }
    };
  * \endcode
  * With \c Ownership::value (setup, in a \c std::variant ) the policy owns a
