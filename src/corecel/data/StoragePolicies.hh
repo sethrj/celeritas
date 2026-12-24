@@ -22,7 +22,7 @@ class ConstRefPolicy;
 /*!
  * \page records Records: fixed-size items in a collection
  *
- * A \em record is the basic unit of the Celeritas data model: a small,
+ * A \em record is a basic unit of the Celeritas data model: a small,
  * fixed-size, trivially copyable struct that describes \em one item (a
  * material, a grid, a volume, a transform). Records are the \c T in
  * <code>Collection<T, W, M></code>, and are referenced by an
@@ -32,7 +32,7 @@ class ConstRefPolicy;
  * - A record is plain data with public members and no virtual functions or
  *   owning pointers, so that it can be copied byte-for-byte to the device.
  * - It is independent of ownership and memory space: it never holds a
- *   \c Collection (a "data" struct does that, see below), only indices
+ *   \c Collection (that would be a collection group), only indices
  *   such as \c ItemRange and \c ItemMap into collections that are stored
  *   alongside it.
  * - Members are usually default-initialized to a null/invalid state, and a
@@ -40,6 +40,9 @@ class ConstRefPolicy;
  *   has been assigned and is internally consistent.
  * - Derived ("computed") quantities may be stored in the record to avoid
  *   recalculating them on device.
+ * - A record must not define an \c ldg overload (see \ref ldg ). Its
+ *   \em members may (e.g., \c ItemRange ), and are loaded through \c ldg when
+ *   the record is accessed through a \c ConstRefPolicy .
  * - A record is not an algorithm. Behavior belongs in a \c View or class
  *   templated on \c Ownership (see \ref storage_policies ), which wraps the
  *   record.
@@ -92,11 +95,9 @@ class ConstRefPolicy;
  * - \c celeritas::TruncatedDistributionRecord is a template that nests an
  *   arbitrary distribution record
  *
- * Accessing records: \c Collection::operator[] returns a const reference,
- * except by value when the record type defines an \c ldg overload (see
- * \ref ldg ). A record that defines \c ldg , or that is composed of
- * sub-records, should be wrapped by a \c ConstRefPolicy built from a pointer:
- * see \ref storage_policies .
+ * Accessing records: \c Collection::operator[] returns a const reference.
+ * A record that is composed of sub-records can be wrapped by a
+ * \c ConstRefPolicy : see \ref storage_policies .
  *
  * \sa \ref collections
  */
@@ -105,7 +106,8 @@ class ConstRefPolicy;
 /*!
  * \page storage_policies Storage policies: owning and referencing records
  *
- * A class that implements its math once but must work both at setup time and
+ * A class that implements its algorithms once but must work both at setup time
+ and
  * on device is templated on an \c Ownership and stores a \em record in a
  * policy chosen by \c RecordPolicy_t :
  * - \c Ownership::value uses \c OwningPolicy , which stores a copy of the
@@ -114,22 +116,19 @@ class ConstRefPolicy;
  *   \c record() .
  * - \c Ownership::const_reference uses \c ConstRefPolicy , which is a single
  *   pointer to a record in params data. Each member access is a cached read
- *   through \c ldg , so only the members that the math needs are loaded.
+ *   through \c ldg , so only the members that the algorithm needs are loaded.
  *
  * Both policies implement <code>get(&Record::member)</code> (a reference for
  * owning, a loaded value for reference) and are constructed from a record.
  * A record that is a composition of other records (a member that is itself a
- * record) can be navigated with <code>get(&Record::sub, &Sub::member)</code>
- * and <code>sub(&Record::sub)</code> , which returns a policy for the
- * sub-record that shares the same pointer. A runtime object can therefore
+ * record) is navigated, to any depth, with <code>sub(&Record::sub)</code> ,
+ * which returns a policy for the sub-record that shares the same pointer. A
+ runtime object can therefore
  * expose component views (a rotation and a translation of a transformation)
  * without storing more than one pointer.
  *
  * Members may have their own \c ldg overload (e.g., \c ItemRange ), which is
- * used when they are loaded. If the \em record type has an \c ldg overload,
- * \c Collection::operator[] returns a temporary rather than a reference, so
- * build the policy from a pointer such as <code>collection.data().get()</code>
- * instead.
+ * used when they are loaded. Records themselves must not define \c ldg .
  *
  * \par Demonstration: ORANGE transforms
  *
@@ -139,11 +138,11 @@ class ConstRefPolicy;
  *
  * ORANGE transforms store a closed set of polymorphic objects for device use.
  * Each transform with data has a plain record templated on precision, such as
- * \c TranslationRecord<T> or \c TransformationRecord<T> (a rotation record
- * and a translation record). One class template per transform implements the
- * math once, taking the \c Ownership as a parameter. The pattern mirrors the
+ * \c TranslationRecord<T> or \c TransformationRecord<T> . One class template
+ * per transform implements the algorithms once, taking the \c Ownership as a
+ * parameter. This is the canonical example of the pattern: the
  * \c DistributionInserter / \c DistributionVisitor pair in
- * \c corecel/random .
+ * \c corecel/random will eventually be converted to conform to it.
  *
  * -# \em Setup: construction code builds a \c VariantTransform , a
  *    \c std::variant of the owning types. These values can be composed,
@@ -166,7 +165,7 @@ class ConstRefPolicy;
            daughter.trans_id);
  *    \endcode
  *    The record is never copied, the object is a single pointer, and the
- *    functor's math loads exactly the members it uses through \c ldg .
+ *    functor's algorithm loads exactly the members it uses through \c ldg .
  */
 
 //---------------------------------------------------------------------------//
@@ -178,6 +177,34 @@ class ConstRefPolicy;
  * record in params data (at runtime). The policy is constructed from a record
  * and implements <code>get(&Record::member)</code> to access a record member
  * by reference.
+ *
+ * An algorithm class stores the policy and uses nothing else from it:
+ * \code
+   template<class T, Ownership W>
+   class Translation
+   {
+     public:
+       using RecordT = TranslationRecord<T>;
+
+       explicit Translation(RecordPolicy_t<W, RecordT> policy);
+
+       Array<T, 3> transform_up(Array<T, 3> const& pos) const
+       {
+           return pos + this->translation();
+       }
+
+     private:
+       RecordPolicy_t<W, RecordT> policy_;
+
+       Array<T, 3> translation() const
+       {
+           return policy_.get(&RecordT::translation);
+       }
+   };
+ * \endcode
+ * With \c Ownership::value (setup, in a \c std::variant ) the policy owns a
+ * copy of the record; with \c Ownership::const_reference (runtime) it is one
+ * pointer into params data and \c translation() is a cached load.
  */
 template<class R>
 class OwningPolicy
@@ -191,13 +218,6 @@ class OwningPolicy
     CELER_CONSTEXPR_FUNCTION M const& get(M R::* member) const
     {
         return rec_.*member;
-    }
-
-    //! Access a member of a member (e.g. a composed record) by reference
-    template<class M, class N>
-    CELER_CONSTEXPR_FUNCTION N const& get(M R::* member, N M::* inner) const
-    {
-        return (rec_.*member).*inner;
     }
 
     //! Reference a sub-record without copying
@@ -219,13 +239,8 @@ class OwningPolicy
  * Reference a record in global memory.
  *
  * This is the \c Ownership::const_reference policy: the policy is a single
- * pointer, and each member access is a cached load via \c ldg . The
- * referenced record must outlive the policy.
- *
- * Construct from a pointer (e.g. \c Collection::data() ) rather than the
- * result of \c Collection::operator[] if the record type has its own \c ldg
- * overload: in that case the collection returns a temporary. Members (such as
- * \c ItemRange ) may always have their own \c ldg . Use \c sub to reference a
+ * pointer, and each member access through \c get is a cached load via \c ldg .
+ * The referenced record must outlive the policy. Use \c sub to reference a
  * composed record that is a member of this one without another pointer.
  */
 template<class R>
@@ -243,13 +258,6 @@ class ConstRefPolicy
     CELER_CONSTEXPR_FUNCTION M get(M R::* member) const
     {
         return ldg(*ptr_, member);
-    }
-
-    //! Load a member of a member by value
-    template<class M, class N>
-    CELER_CONSTEXPR_FUNCTION N get(M R::* member, N M::* inner) const
-    {
-        return ldg(ptr_->*member, inner);
     }
 
     //! Reference a sub-record (shares the pointer)

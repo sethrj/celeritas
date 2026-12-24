@@ -24,21 +24,16 @@ struct Inner
     int b{0};
 };
 
-//! Composed record with its own ldg overload
+//! Composed record
 struct Outer
 {
     Inner inner;
     double value{0};
-
-    CELER_CONSTEXPR_FUNCTION friend Outer ldg(Outer const* o) noexcept
-    {
-        return *o;
-    }
 };
 }  // namespace
 
 //---------------------------------------------------------------------------//
-TEST(StoragePoliciesTest, composed_with_ldg)
+TEST(StoragePoliciesTest, composed)
 {
     Collection<Outer, Ownership::value, MemSpace::host> items;
     auto builder = CollectionBuilder{&items};
@@ -48,19 +43,22 @@ TEST(StoragePoliciesTest, composed_with_ldg)
     Collection<Outer, Ownership::const_reference, MemSpace::host> cref;
     cref = items;
 
-    // Collection returns a temporary for records with ldg: use the pointer
-    Outer const* ptr = cref.data().get() + id.get();
-    ConstRefPolicy<Outer> policy{ptr};
+    // Construct from a reference or a pointer
+    ConstRefPolicy<Outer> policy{cref[id]};
+    ConstRefPolicy<Outer> from_ptr{cref.data().get() + id.get()};
     EXPECT_EQ(6.0, policy.get(&Outer::value));
-    EXPECT_EQ(5, policy.get(&Outer::inner, &Inner::b));
+    EXPECT_EQ(6.0, from_ptr.get(&Outer::value));
 
     // Sub-record shares the pointer
     auto inner = policy.sub(&Outer::inner);
     EXPECT_EQ(4, inner.get(&Inner::a));
     static_assert(sizeof(inner) == sizeof(void*));
 
-    OwningPolicy<Outer> owner{*ptr};
-    EXPECT_EQ(5, owner.get(&Outer::inner, &Inner::b));
+    EXPECT_EQ(5, inner.get(&Inner::b));
+
+    OwningPolicy<Outer> owner{cref[id]};
+    EXPECT_EQ(6.0, owner.get(&Outer::value));
+    EXPECT_EQ(5, owner.sub(&Outer::inner).get(&Inner::b));
     EXPECT_EQ(4, owner.sub(&Outer::inner).get(&Inner::a));
 }
 
