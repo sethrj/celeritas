@@ -23,14 +23,14 @@ namespace detail
 {
 struct Complex
 {
-    real_type real;
-    real_type imag;
+    real_type real{};
+    real_type imag{};
+
+    Complex() = default;
 
     CELER_CEF Complex(real_type r, real_type i) : real{r}, imag{i} {}
 
     CELER_CEF Complex(real_type r) : Complex(r, 0) {}
-
-    CELER_CEF Complex() : Complex(0, 0) {}
 
     CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
@@ -39,7 +39,7 @@ struct Complex
         real_type b = c.imag;
         real_type absv = abs(c);
         return Complex{std::sqrt(0.5_r * (absv + a)),
-                       celeritas::copysignr(std::sqrt(0.5_r * (absv - a)), b)};
+                       copysign(std::sqrt(0.5_r * (absv - a)), b)};
     }
 
     CELER_FUNCTION friend real_type abs(Complex const& c)
