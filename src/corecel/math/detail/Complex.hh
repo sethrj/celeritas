@@ -1,13 +1,9 @@
 //------------------------------- -*- C++ -*- -------------------------------//
-// Copyright Celeritas contributors: see top-level COPYRIGHT file for details
+// Copyb Celeritas contributors: see top-level COPYb file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/math/detail/Complex.hh
-//! \brief Device-compatible complex number used by math solvers
 //! \sa corecel/math/QuarticSolver.test.cc
-//!
-//! The minimal \c Complex type here replaces \c std::complex, which is not
-//! usable in device code, and implements only the operations the solver needs.
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -21,27 +17,41 @@ namespace celeritas
 {
 namespace detail
 {
+/*!
+ * Device-compatible complex number used by math solvers.
+ *
+ * The minimal \c Complex type here replaces \c std::complex, which is not
+ * usable in device code, and implements only the operations the Alg1010 solver
+ * needs.
+ */
 struct Complex
 {
+    //// DATA ////
+
     real_type real{};
     real_type imag{};
 
+    //// FUNCTIONS ////
+
+    //!@{
+    //! \name Constructors
     Complex() = default;
-
-    CELER_CEF Complex(real_type r, real_type i) : real{r}, imag{i} {}
-
     CELER_CEF Complex(real_type r) : Complex(r, 0) {}
+    CELER_CEF Complex(real_type r, real_type i) : real{r}, imag{i} {}
+    //!@}
 
-    CELER_FUNCTION friend Complex sqrt(Complex const& c)
+    //!@{
+    //! \name Mutators
+    CELER_CEF Complex& operator*=(real_type b)
     {
-        using namespace celeritas::literals;
-        real_type a = c.real;
-        real_type b = c.imag;
-        real_type absv = abs(c);
-        return Complex{std::sqrt(0.5_r * (absv + a)),
-                       copysign(std::sqrt(0.5_r * (absv - a)), b)};
+        real *= b;
+        imag *= b;
+        return *this;
     }
+    //!@}
 
+    //!@{
+    //! \name Mathematical functions
     CELER_FUNCTION friend real_type abs(Complex const& c)
     {
         return hypot<real_type>(c.real, c.imag);
@@ -49,71 +59,82 @@ struct Complex
 
     CELER_FUNCTION friend Complex conj(Complex const& c)
     {
-        return Complex{c.real, -c.imag};
+        return {c.real, -c.imag};
     }
 
-    CELER_CEF Complex operator+(Complex const& other) const
+    CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
-        return Complex{this->real + other.real, this->imag + other.imag};
+        using namespace celeritas::literals;
+        real_type a = c.real;
+        real_type b = c.imag;
+        real_type absv = abs(c);
+        return {std::sqrt((absv + a) / 2),
+                copysign(std::sqrt((absv - a) / 2), b)};
+    }
+    //!@}
+
+    //!@{
+    //! \name Operators with complex values
+    CELER_CEF friend Complex operator+(Complex const& a, Complex const& b)
+    {
+        return {a.real + b.real, a.imag + b.imag};
     }
 
-    CELER_CEF Complex operator-(Complex const& other) const
+    CELER_CEF friend Complex operator-(Complex const& a, Complex const& b)
     {
-        return Complex{this->real - other.real, this->imag - other.imag};
+        return {a.real - b.real, a.imag - b.imag};
     }
 
-    CELER_CEF Complex operator+(real_type other) const
+    CELER_CEF friend Complex operator*(Complex const& a, Complex const& b)
     {
-        return Complex{this->real + other, this->imag};
+        return {a.real * b.real - a.imag * b.imag,
+                a.imag * b.real + a.real * b.imag};
     }
 
-    CELER_CEF Complex operator*(real_type factor_real) const
+    CELER_FUNCTION friend Complex operator/(Complex const& a, Complex const& b)
     {
-        return Complex{this->real * factor_real, this->imag * factor_real};
+        return (a * conj(b)) / (ipow<2>(b.real) + ipow<2>(b.imag));
+    }
+    //!@}
+
+    //!@{
+    //! \name Friend operators with real values
+    CELER_CEF friend Complex operator+(Complex const& a, real_type b)
+    {
+        return {a.real + b, a.imag};
     }
 
-    CELER_CEF Complex operator/(real_type divisor_real) const
+    CELER_CEF friend Complex operator+(real_type a, Complex const& b)
     {
-        return Complex{this->real / divisor_real, this->imag / divisor_real};
+        return {a + b.real, b.imag};
     }
 
-    CELER_FUNCTION Complex operator/(Complex divisor_complex) const
+    CELER_CEF friend Complex operator-(Complex const& a, real_type b)
     {
-        Complex d = divisor_complex;
-        real_type d2 = d.real * d.real + d.imag * d.imag;
-        Complex c = conj(d);
-        return ((*this) * c) / d2;
+        return {a.real - b, a.imag};
     }
 
-    CELER_CEF Complex operator*(Complex const& other) const
+    CELER_CEF friend Complex operator-(real_type a, Complex const& b)
     {
-        real_type r1 = this->real, i1 = this->imag, r2 = other.real,
-                  i2 = other.imag;
-        return Complex{r1 * r2 - i1 * i2, i1 * r2 + r1 * i2};
+        return {a - b.real, -b.imag};
     }
 
-    CELER_CEF Complex& operator*=(real_type right)
+    CELER_CEF friend Complex operator*(Complex const& a, real_type b)
     {
-        real *= right;
-        imag *= right;
-        return *this;
+        return {a.real * b, a.imag * b};
     }
+
+    CELER_CEF friend Complex operator*(real_type a, Complex const& b)
+    {
+        return {a * b.real, a * b.imag};
+    }
+
+    CELER_CEF friend Complex operator/(Complex const& a, real_type b)
+    {
+        return {a.real / b, a.imag / b};
+    }
+    //!@}
 };
-
-CELER_CEF Complex operator-(real_type left, Complex const& right)
-{
-    return Complex{left - right.real, -right.imag};
-}
-
-CELER_CEF Complex operator+(real_type left, Complex const& right)
-{
-    return right + left;
-}
-
-CELER_CEF Complex operator*(real_type left, Complex const& right)
-{
-    return right * left;
-}
 
 }  // namespace detail
 }  // namespace celeritas
