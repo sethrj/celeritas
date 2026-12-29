@@ -29,6 +29,11 @@ TYPED_TEST(ComplexTest, construction)
 {
     using T = typename TypeParam::value_type;
     static_assert(std::is_convertible_v<T, TypeParam>);
+    static_assert(std::is_copy_constructible_v<TypeParam>);
+    static_assert(std::is_copy_assignable_v<TypeParam>);
+    static_assert(std::is_move_constructible_v<TypeParam>);
+    static_assert(std::is_move_assignable_v<TypeParam>);
+    static_assert(std::is_trivially_copyable_v<TypeParam>);
 
     TypeParam z = T{2.5};
     EXPECT_EQ(T{2.5}, z.real());
