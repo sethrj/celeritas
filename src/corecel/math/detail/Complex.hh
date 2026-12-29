@@ -2,18 +2,16 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file corecel/math/detail/Alg1010Impl.hh
-//! \brief Complex number and constants helpers for Alg1010Solver
+//! \file corecel/math/detail/Complex.hh
+//! \brief Device-compatible complex number used by math solvers
+//! \sa corecel/math/QuarticSolver.test.cc
 //!
-//! The solver (corecel/math/Alg1010Solver.hh) is a port of an existing
-//! implementation which uses complex arithmetic internally. The minimal
-//! \c Complex type here replaces \c std::complex, which is not usable in
-//! device code, and implements only the operations the solver needs.
+//! The minimal \c Complex type here replaces \c std::complex, which is not
+//! usable in device code, and implements only the operations the solver needs.
 //---------------------------------------------------------------------------//
 #pragma once
 
 #include <cmath>
-#include <type_traits>
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
@@ -23,26 +21,6 @@ namespace celeritas
 {
 namespace detail
 {
-// pow(DBL_MAX,1.0/3.0)/1.618034;
-static constexpr real_type cubic_rescale_fact_
-    = std::is_same_v<real_type, double> ? 3.488062113727083e+102
-                                        : 4.3147817163436147e+12;
-// pow(DBL_MAX,1.0/4.0)/1.618034;
-static constexpr real_type quart_rescale_fact_
-    = std::is_same_v<real_type, double> ? 7.156344627944542e+76
-                                        : 2.654435711486902e+9;
-static constexpr real_type macheps_
-    = celeritas::numeric_limits<real_type>::epsilon();
-
-inline CELER_FUNCTION real_type copysignr(real_type x, real_type y)
-{
-#if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
-    return std::copysignf(x, y);
-#else
-    return std::copysign(x, y);
-#endif
-}
-
 struct Complex
 {
     real_type real;
@@ -61,7 +39,7 @@ struct Complex
         real_type b = c.imag;
         real_type absv = abs(c);
         return Complex{std::sqrt(0.5_r * (absv + a)),
-                       copysignr(std::sqrt(0.5_r * (absv - a)), b)};
+                       celeritas::copysignr(std::sqrt(0.5_r * (absv - a)), b)};
     }
 
     CELER_FUNCTION friend real_type abs(Complex const& c)

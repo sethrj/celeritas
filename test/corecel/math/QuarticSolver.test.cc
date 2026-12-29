@@ -9,7 +9,7 @@
 #include "corecel/math/Alg1010Solver.hh"
 #include "corecel/math/FerrariSolver.hh"
 #include "corecel/math/NumericLimits.hh"
-#include "corecel/math/detail/Alg1010Impl.hh"
+#include "corecel/math/detail/Complex.hh"
 
 #include "celeritas_test.hh"
 

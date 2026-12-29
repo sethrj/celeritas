@@ -550,6 +550,23 @@ CELER_FORCEINLINE_FUNCTION T fma(T a, T b, T y)
     return fma(a, b, y);
 }
 
+//---------------------------------------------------------------------------//
+/*!
+ * Return the magnitude of x with the sign of y.
+ */
+template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+inline CELER_FUNCTION T copysign(T x, T y)
+{
+    if constexpr (std::is_same_v<T, float>)
+    {
+        return std::copysignf(x, y);
+    }
+    else
+    {
+        return std::copysign(x, y);
+    }
+}
+
 //! \cond (CELERITAS_DOC_DEV)
 //---------------------------------------------------------------------------//
 /*!
