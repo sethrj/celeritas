@@ -15,35 +15,33 @@
 
 namespace celeritas
 {
+//---------------------------------------------------------------------------//
+
 /*!
  * Device-compatible complex number used by math solvers.
+ * \tparam T floating point value type
  *
- * The minimal \c Complex type here provides a device-compatible subset of the
- * \c std::complex interface. It can be default-initialized, initialized from a
+ * The minimal \c Complex type here provides a device-compatible \em subset of
+ * the \c std::complex interface.
+ *
+ * It can be default-initialized, initialized from a
  * real value or real and imaginary values, or converted from another
- * \c Complex specialization:
+ * \c Complex specialization.
+ * As with \c std::complex, real and imaginary components are available through
+ * accessor and mutator functions, and the type supports common arithmetic and
+ * \c abs, \c conj, and \c sqrt found through argument-dependent lookup.
+ *
+ * It does \em not have the same strict guarantees for edge cases (overflows,
+ * NaN) as the standard library.
+ *
+ * \par Example
  * \code
    Complex<double> z{3.0, 4.0};
    Complex<float> w = z;
-   \endcode
- *
- * As with \c std::complex, real and imaginary components are available through
- * accessor and mutator functions, and the type supports common arithmetic and
- * \c abs, \c conj, and \c sqrt found through argument-dependent lookup:
- * \code
    z.real(5.0);
    auto magnitude = abs(z);
    auto next = 2.0 * z + conj(w);
    \endcode
- *
- * Unlike \c std::complex, the implementation is restricted to floating-point
- * types and only provides the constructors, accessors, arithmetic operators,
- * and mathematical functions needed by the Alg1010 solver. It does not provide
- * stream, polar, trigonometric, exponential, or logarithmic interfaces, and
- * its member functions are device-compatible rather than using the standard
- * library implementation.
- *
- * \tparam T floating point value type
  */
 template<class T>
 class Complex

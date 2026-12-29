@@ -107,8 +107,8 @@ TEST(ComplexTest, precision_conversion)
 
     Complex<double> from_double{1.25, -2.5};
     Complex<float> from_float = from_double;
-    EXPECT_FLOAT_EQ(1.25F, from_float.real());
-    EXPECT_FLOAT_EQ(-2.5F, from_float.imag());
+    EXPECT_FLOAT_EQ(1.25f, from_float.real());
+    EXPECT_FLOAT_EQ(-2.5f, from_float.imag());
 
     from_double = from_float;
     EXPECT_DOUBLE_EQ(1.25, from_double.real());
