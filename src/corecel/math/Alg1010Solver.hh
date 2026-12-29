@@ -44,6 +44,7 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/NumericLimits.hh"
+#include "corecel/math/SoftEqual.hh"
 #include "corecel/math/detail/Alg1010Impl.hh"
 
 namespace celeritas
@@ -792,26 +793,17 @@ CELER_FUNCTION auto Alg1010Solver::operator()(Real5 const& coeff) const
     // A root of multiplicity m is perturbed by roundoff by about
     // eps^(1/m) times the root scale, so a real double root can come back as
     // a conjugate pair with imaginary part ~ sqrt(eps) * scale. Treat
-    // imaginary parts below that as zero. The scale is the largest finite
-    // root magnitude since all roots scale with the input coefficients.
-    real_type scale = 0;
-    for (int i : range(4))
-    {
-        real_type mag = std::hypot(raw_roots[i].real, raw_roots[i].imag);
-        if (std::isfinite(mag) && mag > scale)
-        {
-            scale = mag;
-        }
-    }
-    real_type const imag_tol = std::sqrt(detail::macheps_) * scale;
-
+    // imaginary parts below that as zero. The scale *should be* the largest
+    // finite root magnitude, but we assume that the input coefficients are
+    // O(1) to avoid a lot of extra computation.
     int ri = 0;
     for (int i : range(4))
     {
         cmplx_type new_root = raw_roots[i];
 
-        if (std::fabs(new_root.imag) <= imag_tol
-            && new_root.real != no_solution_ && new_root.real > 0)
+        if (new_root.real != no_solution_
+            && std::fabs(new_root.imag) < celeritas::sqrt_tol<real_type>
+                                              * new_root.real)
         {
             real_roots[ri] = new_root.real;
             ri += 1;
