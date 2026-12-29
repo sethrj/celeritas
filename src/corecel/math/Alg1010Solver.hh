@@ -144,6 +144,7 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
                                                          real_type c) const
 {
     using namespace celeritas::literals;
+    using std::sqrt;
 
     /* find analytically the dominant root of a depressed cubic x^3+b*x+c
      * where coefficients b and c are large (see sec. 2.2 in the manuscript) */
@@ -151,7 +152,7 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
     real_type r = 0.5_r * c;
     if (r == 0)
     {
-        return (b <= 0) ? std::sqrt(-b) : 0;
+        return (b <= 0) ? sqrt(-b) : 0;
     }
 
     real_type kk;
@@ -166,7 +167,7 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
 
     if (kk < 0.0_r)
     {
-        real_type sqrt_q = std::sqrt(q);
+        real_type sqrt_q = sqrt(q);
         real_type theta = std::acos((r / std::fabs(q)) / sqrt_q);
         if (2.0_r * theta < constants::pi)
             return -2.0_r * sqrt_q * std::cos(theta / 3.0_r);
@@ -179,13 +180,12 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
         real_type phi_a;
         if (std::fabs(q) < std::fabs(r))
             phi_a = -detail::copysignr(1.0_r, r)
-                    * cbrt(std::fabs(r) * (1.0 + std::sqrt(kk)));
+                    * cbrt(std::fabs(r) * (1.0 + sqrt(kk)));
         else
         {
             phi_a = -detail::copysignr(1.0_r, r)
                     * cbrt(std::fabs(r)
-                           + std::sqrt(std::fabs(q)) * std::fabs(q)
-                                 * std::sqrt(kk));
+                           + sqrt(std::fabs(q)) * std::fabs(q) * sqrt(kk));
         }
         real_type phi_b = (phi_a == 0.0_r) ? 0.0_r : q / phi_a;
         return phi_a + phi_b;
@@ -196,6 +196,7 @@ CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
     real_type b, real_type c) const
 {
     using namespace celeritas::literals;
+    using std::sqrt;
 
     /* find analytically the dominant root of a depressed cubic x^3+b*x+c
      * (see sec. 2.2 in the manuscript) */
@@ -209,8 +210,8 @@ CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
     real_type r2 = ipow<2>(r);
     if (r2 < q3)
     {
-        real_type theta = std::acos(r / std::sqrt(q3));
-        real_type sqrt_4q = -2.0_r * std::sqrt(q);
+        real_type theta = std::acos(r / sqrt(q3));
+        real_type sqrt_4q = -2.0_r * sqrt(q);
         if (2.0_r * theta < constants::pi)
             return sqrt_4q * std::cos(theta / 3.0_r);
         else
@@ -218,9 +219,8 @@ CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
     }
     else
     {
-        real_type phi_a
-            = -detail::copysignr(1.0_r, r)
-              * std::pow(std::fabs(r) + std::sqrt(r2 - q3), 1.0 / 3.0);
+        real_type phi_a = -detail::copysignr(1.0_r, r)
+                          * std::pow(std::fabs(r) + sqrt(r2 - q3), 1.0 / 3.0);
         real_type phi_b = (phi_a == 0.0_r) ? 0.0_r : q / phi_a;
         return phi_a
                + phi_b; /* this is always largest root even if phi_a=phi_b */
@@ -231,6 +231,7 @@ CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
                                                   bool scaled) const
 {
     using namespace celeritas::literals;
+    using std::sqrt;
 
     /* find phi0 as the dominant root of the depressed and shifted cubic
      * in eq. (79) (see also the discussion in sec. 2.2 of the manuscript) */
@@ -240,7 +241,7 @@ CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
     real_type s;
     if (diskr > 0.0_r)
     {
-        diskr = std::sqrt(diskr);
+        diskr = sqrt(diskr);
         s = -2 * b / (3 * a + detail::copysignr(diskr, a));
     }
     else
@@ -480,12 +481,13 @@ CELER_FUNCTION void Alg1010Solver::solve_quadratic(
     real_type a, real_type b, Comp2& roots) const
 {
     using namespace celeritas::literals;
+    using std::sqrt;
 
     real_type diskr = ipow<2>(a) - 4 * b;
 
     if (diskr >= 0.0_r)
     {
-        real_type div = -a - detail::copysignr(std::sqrt(diskr), a);
+        real_type div = -a - detail::copysignr(sqrt(diskr), a);
         real_type zmax = div / 2;
         real_type zmin = (zmax == 0.0_r) ? 0.0_r : b / zmax;
 
@@ -494,7 +496,7 @@ CELER_FUNCTION void Alg1010Solver::solve_quadratic(
     }
     else
     {
-        real_type sqrtd = std::sqrt(-diskr);
+        real_type sqrtd = sqrt(-diskr);
         roots[0] = cmplx_type(-a / 2, sqrtd / 2);
         roots[1] = cmplx_type(-a / 2, -sqrtd / 2);
     }
@@ -510,6 +512,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
 {
     CELER_EXPECT(coeff[0] != 0);
     using namespace celeritas::literals;
+    using std::sqrt;
 
     cmplx_type acx, bcx, ccx, dcx;
     Array<real_type, 12> l2m, d2m, res;
@@ -598,7 +601,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     if (d2 < 0.0_r)
     {
         /* Case I eqs. (37)-(40) */
-        real_type gamma = std::sqrt(-d2);
+        real_type gamma = sqrt(-d2);
         aq = l1 + gamma;
         bq = l3 + gamma * l2;
 
@@ -684,7 +687,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     else if (d2 > 0)
     {
         /* Case II eqs. (53)-(56) */
-        real_type gamma = std::sqrt(d2);
+        real_type gamma = sqrt(d2);
         acx = cmplx_type(l1, gamma);
         bcx = cmplx_type(l3, gamma * l2);
         ccx = conj(acx);
@@ -720,9 +723,9 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         else
         {
             real_type aq1 = l1;
-            real_type bq1 = l3 + std::sqrt(-d3);
+            real_type bq1 = l3 + sqrt(-d3);
             real_type cq1 = l1;
-            real_type dq1 = l3 - std::sqrt(-d3);
+            real_type dq1 = l3 - sqrt(-d3);
             if (std::fabs(dq1) < std::fabs(bq1))
                 dq1 = d / bq1;
             else if (std::fabs(dq1) > std::fabs(bq1))
