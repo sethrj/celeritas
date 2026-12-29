@@ -7,9 +7,9 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/math/Alg1010Solver.hh"
+#include "corecel/math/Complex.hh"
 #include "corecel/math/FerrariSolver.hh"
 #include "corecel/math/NumericLimits.hh"
-#include "corecel/math/detail/Complex.hh"
 
 #include "celeritas_test.hh"
 
@@ -24,7 +24,7 @@ namespace test
 {
 using Real5 = Array<real_type, 5>;
 using Real4 = Array<real_type, 4>;
-using Comp4 = Array<detail::Complex, 4>;
+using Comp4 = Array<Complex<real_type>, 4>;
 using Roots = Array<real_type, 4>;
 static constexpr real_type practical_tolerance
     = std::is_same_v<real_type, double> ? 1e-10 : 1e-6;
@@ -258,10 +258,10 @@ Real5 make_coeffs(Comp4 const& roots)
     auto [x1c, x2c, x3c, x4c] = roots;
     return Real5{
         1.0,
-        ((x1c + x2c + x3c + x4c) * -1.0).real,
-        (x1c * x2c + (x1c + x2c) * (x3c + x4c) + x3c * x4c).real,
-        (x1c * x2c * (x3c + x4c) * -1.0 - x3c * x4c * (x1c + x2c)).real,
-        (x1c * x2c * x3c * x4c).real};
+        ((x1c + x2c + x3c + x4c) * -1.0).real(),
+        (x1c * x2c + (x1c + x2c) * (x3c + x4c) + x3c * x4c).real(),
+        (x1c * x2c * (x3c + x4c) * -1.0 - x3c * x4c * (x1c + x2c)).real(),
+        (x1c * x2c * x3c * x4c).real()};
 }
 
 Real5 make_coeffs(Real4 const& roots)
@@ -277,7 +277,7 @@ Real5 make_coeffs(Real4 const& roots)
 Real4 strip_imag(Comp4 const& comp_roots)
 {
     auto [x1c, x2c, x3c, x4c] = comp_roots;
-    return {x1c.real, x2c.real, x3c.real, x4c.real};
+    return {x1c.real(), x2c.real(), x3c.real(), x4c.real()};
 }
 
 /*
@@ -301,7 +301,14 @@ Comp4 alternate(Comp4 const& comp_roots)
 Array<real_type, 8> full_split(Comp4 const& comp_roots)
 {
     auto [x, y, z, w] = comp_roots;
-    return {x.real, x.imag, y.real, y.imag, z.real, z.imag, w.real, w.imag};
+    return {x.real(),
+            x.imag(),
+            y.real(),
+            y.imag(),
+            z.real(),
+            z.imag(),
+            w.real(),
+            w.imag()};
 }
 /*
  * Harness for tests based on Orellano & De Michele (ODM)
@@ -309,7 +316,7 @@ Array<real_type, 8> full_split(Comp4 const& comp_roots)
 class ODMTest : public ::celeritas::test::Test
 {
   protected:
-    using ctype = detail::Complex;
+    using ctype = Complex<real_type>;
     ODMTest() : solve_{} {}
 
     Alg1010Solver solve_;
@@ -477,7 +484,7 @@ TEST_F(ODMTest, case_22)
 class ToroidLikeTest : public ::celeritas::test::Test
 {
   protected:
-    using ctype = detail::Complex;
+    using ctype = Complex<real_type>;
 
     Alg1010Solver solve_;
     ctype i_{0, 1};
@@ -492,8 +499,8 @@ TEST_F(ToroidLikeTest, near_double_complex_pair)
     auto roots = solve_.unfiltered_roots(coeffs);
     for (auto r : roots)
     {
-        EXPECT_NEAR(2.0, r.real, 1e-3);
-        EXPECT_NEAR(1.0, std::fabs(r.imag), 1e-2);
+        EXPECT_NEAR(2.0, r.real(), 1e-3);
+        EXPECT_NEAR(1.0, std::fabs(r.imag()), 1e-2);
     }
     EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(coeffs));
 }
@@ -505,8 +512,8 @@ TEST_F(ToroidLikeTest, double_complex_pair)
     auto roots = solve_.unfiltered_roots(Real5{1, 0, 2, 0, 1});
     for (auto r : roots)
     {
-        EXPECT_NEAR(0.0, r.real, 1e-6);
-        EXPECT_NEAR(1.0, std::fabs(r.imag), 1e-6);
+        EXPECT_NEAR(0.0, r.real(), 1e-6);
+        EXPECT_NEAR(1.0, std::fabs(r.imag()), 1e-6);
     }
     EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(Real5{1, 0, 2, 0, 1}));
 
@@ -533,9 +540,10 @@ TEST_F(ToroidLikeTest, double_real_roots)
     auto all_roots = solve_.unfiltered_roots(coeffs);
     for (auto r : all_roots)
     {
-        EXPECT_TRUE(std::fabs(r.real - 1) < 1e-6 || std::fabs(r.real - 4) < 1e-6
-                    || std::fabs(r.real - 6) < 1e-6)
-            << r.real;
+        EXPECT_TRUE(std::fabs(r.real() - 1) < 1e-6
+                    || std::fabs(r.real() - 4) < 1e-6
+                    || std::fabs(r.real() - 6) < 1e-6)
+            << r.real();
     }
     auto roots = solve_(coeffs);
     for (real_type expected : {1, 4, 6})

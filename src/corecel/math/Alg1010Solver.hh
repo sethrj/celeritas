@@ -11,7 +11,7 @@
  * This is a port of the OpenMC C++ modification of the original C code, with
  * the following changes for Celeritas:
  * - Types are \c real_type and \c Array instead of \c double and pointers
- * - Complex arithmetic uses the device-compatible \c detail::Complex instead
+ * - Complex arithmetic uses the device-compatible \c Complex instead
  *   of \c std::complex
  * - Functions are marked \c CELER_FUNCTION and the solver is a class
  * - The result is filtered to positive real roots in \c operator(), treating
@@ -44,9 +44,9 @@
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/math/Algorithms.hh"
+#include "corecel/math/Complex.hh"
 #include "corecel/math/NumericLimits.hh"
 #include "corecel/math/SoftEqual.hh"
-#include "corecel/math/detail/Complex.hh"
 
 namespace celeritas
 {
@@ -82,7 +82,7 @@ class Alg1010Solver
     using Real4 = Array<real_type, 4>;
     using Real5 = Array<real_type, 5>;
     using result_type = Real4;
-    using cmplx_type = detail::Complex;
+    using cmplx_type = Complex<real_type>;
     using Comp2 = Array<cmplx_type, 2>;
     using Comp3 = Array<cmplx_type, 3>;
     using Comp4 = Array<cmplx_type, 4>;
@@ -836,11 +836,11 @@ CELER_FUNCTION auto Alg1010Solver::operator()(Real5 const& coeff) const
     {
         cmplx_type new_root = raw_roots[i];
 
-        if (new_root.real != no_solution_
-            && fabs(new_root.imag) < celeritas::sqrt_tol<real_type>
-                                         * new_root.real)
+        if (new_root.real() != no_solution_
+            && fabs(new_root.imag()) < celeritas::sqrt_tol<real_type>
+                                           * new_root.real())
         {
-            real_roots[ri] = new_root.real;
+            real_roots[ri] = new_root.real();
             ri += 1;
         }
     }
