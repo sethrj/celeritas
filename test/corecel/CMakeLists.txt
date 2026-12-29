@@ -104,6 +104,7 @@ celeritas_add_test(math/PolyEvaluator.test.cc)
 celeritas_add_test(math/Quantity.test.cc
   LINK_LIBRARIES nlohmann_json::nlohmann_json)
 celeritas_add_test(math/QuarticSolver.test.cc)
+celeritas_add_test(math/Complex.test.cc)
 celeritas_add_test(math/RegulaFalsiRootFinder.test.cc)
 celeritas_add_test(math/SoftEqual.test.cc)
 celeritas_add_test(math/TridiagonalSolver.test.cc)
