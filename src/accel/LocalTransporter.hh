@@ -23,17 +23,22 @@ class G4Track;
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-namespace detail
-{
+struct DetectorStepOutput;
 class HitProcessor;
-}  // namespace detail
-
+class OnloadProcessor;
+struct OnloadStepOutput;
+template<Ownership W, MemSpace M>
+struct OnloadStateData;
 struct SetupOptions;
+template<Ownership W, MemSpace M>
+struct StepStateData;
 class CoreStateInterface;
 class OffloadWriter;
 class OpticalCollector;
 class ParticleParams;
 class SharedParams;
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+class StepProcessor;
 class StepperInterface;
 struct StepperResult;
 
@@ -98,7 +103,8 @@ struct StepperResult;
  *
  * Host mode has the same buffering interface but no asynchronous overlap: a
  * full producer buffer calls \c Flush and is transported to completion before
- * \c Push returns.
+ * \c Push returns. Each step's hits are copied by the step actions and
+ * reconstructed immediately after them, before the next step.
  *
  * \internal
  *
@@ -129,10 +135,21 @@ class LocalTransporter final : public TrackOffloadInterface
 {
   public:
     // Construct in an invalid state
-    LocalTransporter() = default;
+    LocalTransporter();
 
     // Initialized with shared (across threads) params
     LocalTransporter(SetupOptions const& options, SharedParams& params);
+
+    // Default destructor
+    ~LocalTransporter() final;
+
+    //!@{
+    //! Move only: hit processor is uniquely owned
+    LocalTransporter(LocalTransporter const&) = delete;
+    LocalTransporter& operator=(LocalTransporter const&) = delete;
+    LocalTransporter(LocalTransporter&&) noexcept;
+    LocalTransporter& operator=(LocalTransporter&&) noexcept;
+    //!@}
 
     //!@{
     //! \name LocalOffload interface
@@ -196,6 +213,7 @@ class LocalTransporter final : public TrackOffloadInterface
         std::size_t steps{0};
         std::size_t lost_primaries{0};
         std::size_t hits{0};
+        std::size_t onloads{0};
     };
 
     //// HELPER FUNCTIONS ////
@@ -230,7 +248,12 @@ class LocalTransporter final : public TrackOffloadInterface
     bool transport_active_{false};
 
     // Thread-local Geant4 integration data
-    std::shared_ptr<detail::HitProcessor> hit_processor_;
+    std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>> hit_steps_;
+    std::unique_ptr<HitProcessor> hit_processor_;
+    // Onloaded steps: part of (and sharing ownership of) the stepper
+    std::shared_ptr<StepProcessor<OnloadStepOutput, OnloadStateData>>
+        onload_steps_;
+    std::unique_ptr<OnloadProcessor> onload_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

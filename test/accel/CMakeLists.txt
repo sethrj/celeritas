@@ -11,6 +11,11 @@ if(NOT CELERITAS_USE_covfie)
   set(_needs_covfie DISABLE)
 endif()
 
+# Gamma-nuclear data can be imported only from newer versions
+if(Geant4_VERSION VERSION_LESS 11.2)
+  set(_needs_g4onload DISABLE)
+endif()
+
 # Associate helper targets with test targets for IDEs
 set(CMAKE_FOLDER test/accel)
 
@@ -44,12 +49,6 @@ set(_optical_args "RMTYPE" "serial")
 if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
   list(APPEND _optical_args "mt")
 endif()
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND VecGeom_VERSION VERSION_LESS 2)
-  # VecGeom < 2.2 does not provide surface normals: required for optical
-  # (hack the run manager
-  list(APPEND _optical_args "DISABLE")
-endif()
-
 
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
 # "ndebug-vecgeom-regression" preset in ci-ubuntu-github.json,
@@ -116,7 +115,7 @@ function(add_integration_tests basename suite test)
     set_target_properties("${_target}" PROPERTIES
       OUTPUT_NAME "${basename}"
     )
-    celeritas_target_link_libraries(${_target}
+    celeritas_target_link_libraries(${_target} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${_g4_libs}
       testcel_harness
@@ -216,6 +215,14 @@ foreach(_test_suite IN ITEMS LarSphereOptical OpticalSurfaces)
     ${_optical_args}
   )
 endforeach()
+
+# Test returning gamma-nuclear interactions to Geant4
+add_integration_tests(
+  TrackingManagerIntegration SimpleCmsOnload run
+  OFFLOAD cpu gpu
+  RMTYPE serial
+  ${_needs_g4onload}
+)
 
 # Test cleanup after runtime error
 add_integration_tests(
