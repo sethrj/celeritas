@@ -40,6 +40,8 @@ struct ComparerTestResult
 {
     std::vector<int> ids;
     std::vector<double> distances;
+    int id;
+    double distance;
 };
 
 std::ostream& operator<<(std::ostream& os, PrintableTestResult const& result)
@@ -130,9 +132,10 @@ TEST(AssertionHelper, vector_soft_tolerance)
 
 TEST(RefComparer, invoke_attribute)
 {
-    ComparerTestResult const expected{{1, 2}, {1.0}};
-    ComparerTestResult const actual_default{{1, 2}, {1.0 + 1e-13}};
-    ComparerTestResult const actual_tolerant{{1, 2}, {1.01}};
+    ComparerTestResult const expected{{1, 2}, {1.0}, 1, 1.0};
+    ComparerTestResult const actual_default{
+        {1, 2}, {1.0 + 1e-13}, 1, 1.0 + 1e-13};
+    ComparerTestResult const actual_tolerant{{1, 2}, {1.01}, 1, 1.01};
 
     AssertionHelper helper{"expected", "actual"};
     RefComparer<ComparerTestResult> compare_default{
@@ -141,6 +144,10 @@ TEST(RefComparer, invoke_attribute)
         compare_default.is_eq, ComparerTestResult, ids));
     EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR(
         compare_default.is_soft_eq, ComparerTestResult, distances));
+    EXPECT_TRUE(
+        CELER_INVOKE_TYPE_ATTR(compare_default.is_eq, ComparerTestResult, id));
+    EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR(
+        compare_default.is_soft_eq, ComparerTestResult, distance));
     EXPECT_TRUE(static_cast<bool>(compare_default));
 
     AssertionHelper tolerant_helper{"expected", "actual"};
@@ -148,9 +155,11 @@ TEST(RefComparer, invoke_attribute)
         tolerant_helper, expected, actual_tolerant};
     EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR_TOL(
         compare_tolerant.is_soft_eq, ComparerTestResult, distances, 0.02));
+    EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR_TOL(
+        compare_tolerant.is_soft_eq, ComparerTestResult, distance, 0.02));
     EXPECT_TRUE(static_cast<bool>(compare_tolerant));
 
-    ComparerTestResult const actual_failed{{0, 2}, {1.5}};
+    ComparerTestResult const actual_failed{{0, 2}, {1.5}, 0, 1.5};
     AssertionHelper failed_helper{"expected", "actual"};
     RefComparer<ComparerTestResult> compare_failed{
         failed_helper, expected, actual_failed};
@@ -158,12 +167,18 @@ TEST(RefComparer, invoke_attribute)
         CELER_INVOKE_TYPE_ATTR(compare_failed.is_eq, ComparerTestResult, ids));
     EXPECT_FALSE(CELER_INVOKE_TYPE_ATTR(
         compare_failed.is_soft_eq, ComparerTestResult, distances));
+    EXPECT_FALSE(
+        CELER_INVOKE_TYPE_ATTR(compare_failed.is_eq, ComparerTestResult, id));
+    EXPECT_FALSE(CELER_INVOKE_TYPE_ATTR(
+        compare_failed.is_soft_eq, ComparerTestResult, distance));
     EXPECT_FALSE(static_cast<bool>(compare_failed));
 
     ::testing::AssertionResult const& failed_result = failed_helper;
     std::string const message{failed_result.message()};
     EXPECT_NE(message.find("ids"), std::string::npos);
     EXPECT_NE(message.find("distances"), std::string::npos);
+    EXPECT_NE(message.find("id"), std::string::npos);
+    EXPECT_NE(message.find("distance"), std::string::npos);
 }
 }  // namespace test
 

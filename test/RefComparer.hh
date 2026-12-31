@@ -13,6 +13,7 @@ namespace celeritas
 {
 namespace test
 {
+
 //---------------------------------------------------------------------------//
 /*!
  * Compare selected fields of two reference-result objects and
@@ -53,71 +54,37 @@ class RefComparer
     template<class M>
     bool is_soft_eq(char const* attr, M T::* member)
     {
-        bool result;
-        if constexpr (testdetail::IsContainer_v<M>)
-        {
-            result = celeritas::test::is_vec_soft_eq(
-                helper_, attr, expected_.*member, actual_.*member);
-        }
-        else
-        {
-            result = celeritas::test::is_soft_eq(helper_,
-                                                 expected_.*member,
-                                                 actual_.*member,
-                                                 SoftComparator_t<M>{});
-        }
-        this->record_result(result);
-        return result;
+        namespace ct = ::celeritas::test;
+        return this->record_result(
+            ct::is_soft_eq(helper_, attr, expected_.*member, actual_.*member));
     }
 
     //! Compare a member using an explicit soft-comparison tolerance
     template<class M, class Tol>
     bool is_soft_eq(char const* attr, M T::* member, Tol&& tol)
     {
-        bool result;
-        if constexpr (testdetail::IsContainer_v<M>)
-        {
-            result = celeritas::test::is_vec_soft_eq(helper_,
-                                                     attr,
-                                                     expected_.*member,
-                                                     actual_.*member,
-                                                     std::forward<Tol>(tol));
-        }
-        else
-        {
-            result = celeritas::test::is_soft_eq(
-                helper_,
-                expected_.*member,
-                actual_.*member,
-                SoftComparator_t<M>{std::forward<Tol>(tol)});
-        }
-        this->record_result(result);
-        return result;
+        namespace ct = ::celeritas::test;
+        return this->record_result(ct::is_soft_eq(helper_,
+                                                  attr,
+                                                  expected_.*member,
+                                                  actual_.*member,
+                                                  std::forward<Tol>(tol)));
     }
 
     //! Compare a member using exact equality
     template<class M>
     bool is_eq(char const* attr, M T::* member)
     {
-        bool result;
-        if constexpr (testdetail::IsContainer_v<M>)
-        {
-            result = celeritas::test::is_vec_eq(
-                helper_, attr, expected_.*member, actual_.*member);
-        }
-        else
-        {
-            result = celeritas::test::is_eq(
-                helper_, attr, expected_.*member, actual_.*member);
-        }
-        this->record_result(result);
-        return result;
+        namespace ct = ::celeritas::test;
+        return this->record_result(
+            ct::is_eq(helper_, attr, expected_.*member, actual_.*member));
     }
 
     //! Add a custom comparison result to the aggregate status
-    void record_result(bool success)
+    bool record_result(bool success)
     {
         no_failures_ = success && no_failures_;
+        return success;
     }
 
     //! Whether all comparisons made by this comparer succeeded
