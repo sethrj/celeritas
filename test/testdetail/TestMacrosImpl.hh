@@ -722,7 +722,7 @@ namespace test
 using testdetail::SoftComparator_t;
 
 /*!
- * Perform a soft equality comparison, appending error details on failure.
+ * Perform exact equality comparison, appending error details on failure.
  */
 template<class T>
 bool is_eq(AssertionHelper& helper, char const* attrname, T expected, T actual)
