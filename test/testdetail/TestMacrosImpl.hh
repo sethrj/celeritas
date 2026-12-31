@@ -773,82 +773,6 @@ bool is_soft_eq(
 }
 
 /*!
- * Perform vector equality comparison, appending error details on failure.
- */
-template<class Container>
-bool is_vec_eq(AssertionHelper& helper,
-               char const* field,
-               Container const& expected,
-               Container const& actual)
-{
-    if (!helper.equal_size(expected.size(), actual.size()))
-    {
-        helper.fail() << "  " << field << ": " << helper.actual_expr() << " = "
-                      << repr(actual);
-        return false;
-    }
-
-    if (auto r = ::celeritas::testdetail::IsVecEq(
-            helper.expected_expr(), helper.actual_expr(), expected, actual);
-        !r)
-    {
-        helper.fail() << "  " << field << ": " << r.message();
-        return false;
-    }
-
-    return true;
-}
-
-/*!
- * Perform vector soft equality comparison with a tolerance, appending error
- * details on failure.
- */
-template<class Container, class Tol>
-bool is_vec_soft_eq(AssertionHelper& helper,
-                    char const* field,
-                    Container const& expected,
-                    Container const& actual,
-                    Tol const& tol)
-{
-    using namespace ::celeritas::testdetail;
-    if (!helper.equal_size(expected.size(), actual.size()))
-    {
-        helper.fail() << "  " << field << ": " << helper.actual_expr() << " = "
-                      << repr(actual);
-        return false;
-    }
-    if (auto r = IsVecSoftEquiv(helper.expected_expr(),
-                                helper.actual_expr(),
-                                "",
-                                expected,
-                                actual,
-                                tol);
-        !r)
-    {
-        helper.fail() << "  " << field << ": " << r.message();
-        return false;
-    }
-
-    return true;
-}
-
-/*!
- * Perform vector soft equality comparison, appending error details on failure.
- */
-template<class Container>
-inline bool is_vec_soft_eq(AssertionHelper& helper,
-                           char const* field,
-                           Container const& expected,
-                           Container const& actual)
-{
-    using namespace ::celeritas::testdetail;
-    // Use default tolerance
-    using value_type = ScalarValueType_t<Container>;
-    return is_vec_soft_eq(
-        helper, field, expected, actual, SoftComparator_t<value_type>());
-}
-
-/*!
  * Perform exact equality comparison for a container member.
  */
 template<class Container>
@@ -858,7 +782,22 @@ std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_eq(
     Container const& expected,
     Container const& actual)
 {
-    return is_vec_eq(helper, attrname, expected, actual);
+    if (!helper.equal_size(expected.size(), actual.size()))
+    {
+        helper.fail() << "  " << attrname << ": " << helper.actual_expr()
+                      << " = " << repr(actual);
+        return false;
+    }
+
+    if (auto r = ::celeritas::testdetail::IsVecEq(
+            helper.expected_expr(), helper.actual_expr(), expected, actual);
+        !r)
+    {
+        helper.fail() << "  " << attrname << ": " << r.message();
+        return false;
+    }
+
+    return true;
 }
 
 /*!
@@ -882,7 +821,9 @@ std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_soft_eq(
     Container const& expected,
     Container const& actual)
 {
-    return is_vec_soft_eq(helper, attrname, expected, actual);
+    using value_type = testdetail::ScalarValueType_t<Container>;
+    return is_soft_eq(
+        helper, attrname, expected, actual, SoftComparator_t<value_type>{});
 }
 
 /*!
@@ -909,8 +850,26 @@ std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_soft_eq(
     Container const& actual,
     Tol&& tol)
 {
-    return is_vec_soft_eq(
-        helper, attrname, expected, actual, std::forward<Tol>(tol));
+    if (!helper.equal_size(expected.size(), actual.size()))
+    {
+        helper.fail() << "  " << attrname << ": " << helper.actual_expr()
+                      << " = " << repr(actual);
+        return false;
+    }
+
+    if (auto r = testdetail::IsVecSoftEquiv(helper.expected_expr(),
+                                            helper.actual_expr(),
+                                            "",
+                                            expected,
+                                            actual,
+                                            std::forward<Tol>(tol));
+        !r)
+    {
+        helper.fail() << "  " << attrname << ": " << r.message();
+        return false;
+    }
+
+    return true;
 }
 
 //---------------------------------------------------------------------------//

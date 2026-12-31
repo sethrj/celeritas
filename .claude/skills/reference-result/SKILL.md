@@ -144,9 +144,9 @@ Implement comparison once, using the existing dispatcher and field helpers:
   and `compare.is_soft_eq` for tolerant scalar or container members; the test
   macro overloads select the scalar or container implementation. Keep field
   labels and continue checking later fields after a mismatch. When comparing
-  values outside `RefComparer`, use `is_eq`/`is_soft_eq` for scalars and
-  `is_vec_eq`/`is_vec_soft_eq` for containers. For a vector of reference-result
-  objects, call the container-overloaded
+  values outside `RefComparer`, use the same `is_eq`/`is_soft_eq` overloads for
+  either scalars or containers. For a vector of reference-result objects, call
+  the container-overloaded
   `is_ref_eq(helper, expected.items, actual.items)` (or pass its tolerance when
   applicable). It recursively dispatches to each element's ADL-visible friend;
   do not write a second element-comparison loop. Use lower-level vector

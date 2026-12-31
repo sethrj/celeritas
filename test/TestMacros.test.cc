@@ -120,11 +120,10 @@ TEST(AssertionHelper, vector_soft_tolerance)
     VecDbl actual{1.01, 2.0};
 
     AssertionHelper accepted{"expected", "actual"};
-    EXPECT_TRUE(is_vec_soft_eq(accepted, "distances", expected, actual, 0.02));
+    EXPECT_TRUE(is_soft_eq(accepted, "distances", expected, actual, 0.02));
 
     AssertionHelper rejected{"expected", "actual"};
-    EXPECT_FALSE(
-        is_vec_soft_eq(rejected, "distances", expected, actual, 0.001));
+    EXPECT_FALSE(is_soft_eq(rejected, "distances", expected, actual, 0.001));
     ::testing::AssertionResult const& result = rejected;
     EXPECT_NE(std::string(result.message()).find("distances"),
               std::string::npos);
