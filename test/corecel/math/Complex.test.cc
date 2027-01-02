@@ -13,30 +13,46 @@
 
 namespace celeritas
 {
-namespace test
+namespace testdetail
 {
 //---------------------------------------------------------------------------//
-template<class T, class U>
-::testing::AssertionResult IsComplexEq(char const* expected_expr,
+template<template<class> class CmplxT, class T>
+::testing::AssertionResult IsSoftEquiv(char const* expected_expr,
                                        char const* actual_expr,
-                                       T const& expected,
-                                       U const& actual)
+                                       CmplxT<T> const& expected,
+                                       CmplxT<T> const& actual)
 {
-    if (expected.real() == actual.real() && expected.imag() == actual.imag())
-    {
-        return ::testing::AssertionSuccess();
-    }
-
-    return ::testing::AssertionFailure()
-           << "Value of: " << actual_expr << "\n  Actual: (" << actual.real()
-           << ", " << actual.imag() << ")\nExpected: " << expected_expr
-           << "\nWhich is: (" << expected.real() << ", " << expected.imag()
-           << ')';
+    ::celeritas::test::AssertionHelper result{expected_expr, actual_expr};
+    SoftComparator_t<T> comp;
+    ::celeritas::test::is_soft_eq(
+        result, "real", expected.real(), actual.real(), comp);
+    ::celeritas::test::is_soft_eq(
+        result, "imag", expected.imag(), actual.imag(), comp);
+    return result;
 }
 
-#define EXPECT_COMPLEX_EQ(expected, actual) \
-    EXPECT_PRED_FORMAT2(IsComplexEq, expected, actual)
+//---------------------------------------------------------------------------//
+template<template<class> class CmplxT, class T, class U>
+::testing::AssertionResult IsSoftEquiv(char const* expected_expr,
+                                       char const* actual_expr,
+                                       char const* tol_expr,
+                                       CmplxT<T> const& expected,
+                                       CmplxT<T> const& actual,
+                                       U&& cmp_or_tol)
+{
+    ::celeritas::test::AssertionHelper result{
+        expected_expr, actual_expr, tol_expr};
+    SoftComparator_t<T> comp{std::forward<U>(cmp_or_tol)};
+    ::celeritas::test::is_soft_eq(result, expected.real(), actual.real(), comp);
+    ::celeritas::test::is_soft_eq(result, expected.imag(), actual.imag(), comp);
+    return result;
+}
 
+//---------------------------------------------------------------------------//
+}  // namespace testdetail
+
+namespace test
+{
 //---------------------------------------------------------------------------//
 template<class T>
 class CmplxTest : public ::celeritas::test::Test
@@ -99,69 +115,60 @@ TYPED_TEST(CmplxTest, arithmetic)
     auto other = make_complex(1, -2);
 
     EXPECT_EQ(T{5}, abs(z));
-    EXPECT_EQ(T{3}, conj(z).real());
-    EXPECT_EQ(T{-4}, conj(z).imag());
-    EXPECT_SOFT_EQ(T{1}, sqrt(make_complex(0, 2)).real());
-    EXPECT_SOFT_EQ(T{1}, sqrt(make_complex(0, 2)).imag());
+    EXPECT_SOFT_EQ(make_complex(3, -4), conj(z));
+    EXPECT_SOFT_EQ(make_complex(1, 1), sqrt(make_complex(0, 2)));
+    EXPECT_SOFT_EQ(make_complex(2, -1), sqrt(make_complex(3, -4)));
+    EXPECT_SOFT_EQ(make_complex(1, 2), sqrt(make_complex(-3, 4)));
+    EXPECT_SOFT_EQ(make_complex(1, -5e-8), sqrt(make_complex(1, -1e-7)));
+    EXPECT_SOFT_EQ(make_complex(1, 5e-8), sqrt(make_complex(1, 1e-7)));
+    EXPECT_SOFT_EQ(make_complex(0, 2e-4), sqrt(make_complex(-4e-8, 0)));
+    EXPECT_SOFT_EQ(make_complex(1 + 5e-8, 1 - 5e-8),
+                   sqrt(make_complex(2e-7, 2)));
 
     auto sum = z + other;
-    EXPECT_EQ(T{4}, sum.real());
-    EXPECT_EQ(T{2}, sum.imag());
+    EXPECT_SOFT_EQ(make_complex(4, 2), sum);
 
     auto difference = z - other;
-    EXPECT_EQ(T{2}, difference.real());
-    EXPECT_EQ(T{6}, difference.imag());
+    EXPECT_SOFT_EQ(make_complex(2, 6), difference);
 
     auto product = z * other;
-    EXPECT_EQ(T{11}, product.real());
-    EXPECT_EQ(T{-2}, product.imag());
+    EXPECT_SOFT_EQ(make_complex(11, -2), product);
 
     auto quotient = z / other;
-    EXPECT_EQ(T{-1}, quotient.real());
-    EXPECT_EQ(T{2}, quotient.imag());
+    EXPECT_SOFT_EQ(make_complex(-1, 2), quotient);
 
     auto compound = z;
     compound += other;
-    EXPECT_EQ(T{4}, compound.real());
-    EXPECT_EQ(T{2}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(4, 2), compound);
     compound -= other;
-    EXPECT_EQ(T{3}, compound.real());
-    EXPECT_EQ(T{4}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(3, 4), compound);
     compound *= other;
-    EXPECT_EQ(T{11}, compound.real());
-    EXPECT_EQ(T{-2}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(11, -2), compound);
     compound /= other;
-    EXPECT_EQ(T{3}, compound.real());
-    EXPECT_EQ(T{4}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(3, 4), compound);
 
     compound = z;
     compound += T{2};
-    EXPECT_EQ(T{5}, compound.real());
-    EXPECT_EQ(T{4}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(5, 4), compound);
     compound -= T{4};
-    EXPECT_EQ(T{1}, compound.real());
-    EXPECT_EQ(T{4}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(1, 4), compound);
     compound *= T{2};
-    EXPECT_EQ(T{2}, compound.real());
-    EXPECT_EQ(T{8}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(2, 8), compound);
     compound /= T{2};
-    EXPECT_EQ(T{1}, compound.real());
-    EXPECT_EQ(T{4}, compound.imag());
+    EXPECT_SOFT_EQ(make_complex(1, 4), compound);
 
-    EXPECT_COMPLEX_EQ(make_complex(5, 4), z + T{2});
-    EXPECT_COMPLEX_EQ(make_complex(5, 4), T{2} + z);
-    EXPECT_COMPLEX_EQ(make_complex(1, 4), z - T{2});
-    EXPECT_COMPLEX_EQ(make_complex(-1, -4), T{2} - z);
-    EXPECT_COMPLEX_EQ(make_complex(6, 8), z * T{2});
-    EXPECT_COMPLEX_EQ(make_complex(6, 8), T{2} * z);
-    EXPECT_COMPLEX_EQ(make_complex(1.5, 2), z / T{2});
+    EXPECT_SOFT_EQ(make_complex(5, 4), z + T{2});
+    EXPECT_SOFT_EQ(make_complex(5, 4), T{2} + z);
+    EXPECT_SOFT_EQ(make_complex(1, 4), z - T{2});
+    EXPECT_SOFT_EQ(make_complex(-1, -4), T{2} - z);
+    EXPECT_SOFT_EQ(make_complex(6, 8), z * T{2});
+    EXPECT_SOFT_EQ(make_complex(6, 8), T{2} * z);
+    EXPECT_SOFT_EQ(make_complex(1.5, 2), z / T{2});
 
     auto scaled = T{2} * z;
-    EXPECT_EQ(T{6}, scaled.real());
-    EXPECT_EQ(T{8}, scaled.imag());
+    EXPECT_SOFT_EQ(make_complex(6, 8), scaled);
     scaled *= T{-0.5};
-    EXPECT_EQ(T{-3}, scaled.real());
-    EXPECT_EQ(T{-4}, scaled.imag());
+    EXPECT_SOFT_EQ(make_complex(-3, -4), scaled);
 
     EXPECT_EQ(25, norm(z));
     EXPECT_EQ(0, norm(make_complex(0, 0)));
