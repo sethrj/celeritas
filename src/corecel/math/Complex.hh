@@ -190,9 +190,15 @@ class Complex
 
     CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
-        T absv = abs(c);
-        return {std::sqrt(T{0.5} * (absv + c.real())),
-                copysign(std::sqrt(T{0.5} * (absv - c.real())), c.imag())};
+        T const t = std::sqrt(T{0.5} * (abs(c) + std::fabs(c.real())));
+        if (t == 0)
+        {
+            // Avoid catastrophic cancellation errors
+            return {0, c.imag()};
+        }
+        T const u = std::fabs(c.imag()) / (2 * t);
+        return c.real() >= 0 ? Complex{t, copysign(u, c.imag())}
+                             : Complex{u, copysign(t, c.imag())};
     }
     //!@}
 
