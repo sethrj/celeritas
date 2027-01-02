@@ -248,6 +248,9 @@ if(CELERITAS_USE_Geant4)
   celeritas_add_test(ext/OnloadProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
+  celeritas_add_test(ext/GeantLocalStep.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4
+    ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantTrackReconstruction.test.cc
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
@@ -255,17 +258,12 @@ if(CELERITAS_USE_Geant4)
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
 
+  celeritas_add_test(ext/detail/DavisTableBuilder.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/GeantScintillationLoader.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/LevelTouchableUpdater.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
-  if(CELERITAS_REAL_TYPE STREQUAL "double")
-    # This test requires Geant4 *test harness* which is double-precision only,
-    # incompatible with single-precision build (GeantGeoTestBase is not built in
-    # test/geocel/CMakeLists.txt unless using double precision)
-    celeritas_add_test(ext/detail/NaviTouchableUpdater.test.cc
-      LINK_LIBRARIES testcel_celeritas_g4 testcel_geocel)
-  endif()
 endif()
 #-----------------------------------------------------------------------------#
 # Field
@@ -453,14 +451,8 @@ function(add_g4_optical_test basename suite test backend)
     return()
   endif()
 
-  set(_disabled "")
-  if(CELERITAS_CORE_GEO STREQUAL "Geant4")
-    # FIXME: GeantSetup teardown destroys g4 geo
-    set(_disabled "DISABLED")
-  endif()
-
   celeritas_g4_set_tests_properties(
-    "${_test_name}" unit "${backend}" "serial" "${_disabled}"
+    "${_test_name}" unit "${backend}" "serial" ""
   )
 endfunction()
 
@@ -473,6 +465,7 @@ endfunction()
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest primary)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest cut_multiple_flushes)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest direct)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest direct_nonoptical_volume)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest offload)
 add_g4_optical_tests(optical/Generator DuneGeneratorTest offload)
 add_g4_optical_tests(optical/Generator WlsGeneratorTest primary)
@@ -515,6 +508,8 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
   FILTER
     "SurfaceImporterTest.*"
     "InvalidSurfaceImporterTest.*"
+    "DavisSurfaceImporterTest.*"
+    "InvalidDavisSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 

@@ -7,12 +7,11 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
+#include "geocel/GeantGeoUtils.hh"
 #include "geocel/g4/GeantNavHistoryUpdater.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/user/DetectorSteps.hh"
-
-#include "TouchableUpdaterInterface.hh"
 
 class G4Navigator;
 class G4LogicalVolume;
@@ -28,8 +27,11 @@ namespace detail
 //---------------------------------------------------------------------------//
 /*!
  * Update a Geant4 "touchable" using volume instances at each level.
+ *
+ * Detector steps store a single \c VolumeUniqueInstanceId per step point:
+ * the path from the world volume is reconstructed with \c VolumePathFinder .
  */
-class LevelTouchableUpdater final : public TouchableUpdaterInterface
+class LevelTouchableUpdater final
 {
   public:
     //!@{
@@ -39,49 +41,27 @@ class LevelTouchableUpdater final : public TouchableUpdaterInterface
     //!@}
 
   public:
-    // Get a slice of volume instances from the output
-    inline static SpanVolInst volume_instances(DetectorStepOutput const& out,
-                                               size_type step_index,
-                                               StepPoint step_point);
-
     // Construct with the geometry
     explicit LevelTouchableUpdater(SPConstGeantGeo);
 
     // Destroy pointers
-    ~LevelTouchableUpdater() final;
+    ~LevelTouchableUpdater();
 
-    // Update from a particular detector step
-    bool operator()(DetectorStepOutput const& out,
-                    size_type step_index,
-                    StepPoint step_point,
-                    GeantTouchableBase* touchable) final;
+    // Update from a unique volume instance (invalid means "outside")
+    void operator()(VolumeUniqueInstanceId uid, GeantTouchableBase& touchable);
 
     // Initialize from a span of volume instances
-    bool operator()(SpanVolInst ids, GeantTouchableBase* touchable);
+    void operator()(SpanVolInst ids, GeantTouchableBase& touchable);
 
   private:
     SPConstGeantGeo geo_;
+    // Scratch space for reconstructing the volume path from a unique instance
+    std::vector<VolumeInstanceId> path_buffer_;
     // Temporary history
     std::unique_ptr<G4NavigationHistory> nav_hist_;
     // History updater
     GeantNavHistoryUpdater update_history_;
 };
-
-//---------------------------------------------------------------------------//
-/*!
- * Get a slice of volume instances from the output.
- */
-auto LevelTouchableUpdater::volume_instances(
-    DetectorStepOutput const& out, size_type i, StepPoint sp) -> SpanVolInst
-{
-    CELER_EXPECT(i < out.size());
-    CELER_EXPECT(out.num_volume_levels > 0);
-    CELER_EXPECT(!out.points[sp].volume_instance_ids.empty());
-    auto ids = make_span(out.points[sp].volume_instance_ids);
-    auto const depth = out.num_volume_levels;
-    CELER_EXPECT(ids.size() >= (i + 1) * depth);
-    return ids.subspan(i * depth, depth);
-}
 
 //---------------------------------------------------------------------------//
 }  // namespace detail

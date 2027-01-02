@@ -188,6 +188,11 @@ TEST_F(CmseTest, trace)
     this->impl().test_trace();
 }
 
+TEST_F(CmseTest, reentrant_bump)
+{
+    this->impl().test_reentrant_bump();
+}
+
 TEST_F(CmseTest, imager)
 {
     SafetyImager write_image{this->geometry()};
@@ -199,6 +204,16 @@ TEST_F(CmseTest, imager)
     inp.vertical_pixels = 8;
 
     write_image(ImageParams{inp}, "vg-cmse.jsonl");
+}
+
+//---------------------------------------------------------------------------//
+
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantVecgeomTest, TinyGapGeoTest>;
+
+TEST_F(TinyGapTest, reflect_after_push)
+{
+    this->impl().test_reflect_after_push();
 }
 
 //---------------------------------------------------------------------------//
@@ -338,6 +353,11 @@ using LarSphereTest
 TEST_F(LarSphereTest, trace)
 {
     this->impl().test_trace();
+}
+
+TEST_F(LarSphereTest, trace_coincident)
+{
+    this->impl().test_trace_coincident();
 }
 
 TEST_F(LarSphereTest, volume_stack)

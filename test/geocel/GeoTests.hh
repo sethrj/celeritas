@@ -74,6 +74,7 @@ class CmseGeoTest
     CmseGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
 
     void test_trace() const;
+    void test_reentrant_bump() const;
 
   private:
     GenericGeoTestInterface* test_;
@@ -137,6 +138,7 @@ class LarSphereGeoTest
     LarSphereGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
 
     void test_trace() const;
+    void test_trace_coincident() const;
     void test_volume_stack() const;
 
   private:
@@ -312,6 +314,25 @@ class TilecalPlugGeoTest
     TilecalPlugGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
 
     void test_trace() const;
+
+  private:
+    GenericGeoTestInterface* test_;
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Test two boxes separated by a gap (1e-9 cm) comparable to the surface
+ * tolerance.
+ */
+class TinyGapGeoTest
+{
+  public:
+    static std::string_view gdml_basename() { return "tiny-gap"; }
+
+    //! Construct with a reference to the GoogleTest
+    TinyGapGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
+
+    void test_reflect_after_push() const;
 
   private:
     GenericGeoTestInterface* test_;

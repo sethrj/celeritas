@@ -18,7 +18,6 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
-#include "corecel/io/StreamUtils.hh"
 #include "corecel/io/StringUtils.hh"
 #include "geocel/GenericGeoParameterizedTest.hh"
 #include "geocel/GeoTests.hh"
@@ -171,6 +170,11 @@ using LarSphereTest
 TEST_F(LarSphereTest, trace)
 {
     this->impl().test_trace();
+}
+
+TEST_F(LarSphereTest, trace_coincident)
+{
+    this->impl().test_trace_coincident();
 }
 
 TEST_F(LarSphereTest, volume_stack)
@@ -357,6 +361,19 @@ using SimpleCmsTest
 TEST_F(SimpleCmsTest, trace)
 {
     this->impl().test_trace();
+}
+
+//---------------------------------------------------------------------------//
+using CmseTest = GenericGeoParameterizedTest<GeantOrangeTest, CmseGeoTest>;
+
+TEST_F(CmseTest, trace)
+{
+    this->impl().test_trace();
+}
+
+TEST_F(CmseTest, reentrant_bump)
+{
+    this->impl().test_reentrant_bump();
 }
 
 //---------------------------------------------------------------------------//
@@ -577,11 +594,19 @@ TEST_F(TransformedBoxTest, trace)
 }
 
 //---------------------------------------------------------------------------//
+// Tiny gap is elided by construction
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TinyGapGeoTest>;
 
-class TwoBoxesTest
-    : public GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>
+TEST_F(TinyGapTest, reflect_after_push)
 {
-};
+    this->impl().test_reflect_after_push();
+}
+
+//---------------------------------------------------------------------------//
+
+using TwoBoxesTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>;
 
 TEST_F(TwoBoxesTest, accessors)
 {

@@ -11,7 +11,8 @@
 #include <G4VTouchable.hh>
 
 #include "geocel/GeantGeoParams.hh"
-#include "celeritas/user/DetectorSteps.hh"
+#include "geocel/VolumeParams.hh"
+#include "geocel/VolumePathFinder.hh"
 
 namespace celeritas
 {
@@ -27,6 +28,12 @@ LevelTouchableUpdater::LevelTouchableUpdater(SPConstGeantGeo geo)
     , update_history_{*geo_}
 {
     CELER_EXPECT(geo_);
+    CELER_EXPECT(geo_->volumes());
+    auto const& vols = *geo_->volumes();
+    CELER_VALIDATE(vols.world_instance(),
+                   << "Geant4 geometry has no world instance");
+    path_buffer_.resize(vols.num_volume_levels());
+    path_buffer_.front() = vols.world_instance();
 }
 
 //---------------------------------------------------------------------------//
@@ -35,42 +42,41 @@ LevelTouchableUpdater::~LevelTouchableUpdater() = default;
 
 //---------------------------------------------------------------------------//
 /*!
- * Update from a particular detector step.
+ * Update from a unique volume instance.
  */
-bool LevelTouchableUpdater::operator()(DetectorStepOutput const& out,
-                                       size_type i,
-                                       StepPoint step_point,
-                                       GeantTouchableBase* touchable)
+void LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
+                                       GeantTouchableBase& touchable)
 {
-    return (*this)(LevelTouchableUpdater::volume_instances(out, i, step_point),
-                   touchable);
+    // An invalid unique instance indicates "outside"
+    SpanVolInst path;
+    if (uid)
+    {
+        auto const& vols = *geo_->volumes();
+        auto scratch = make_span(path_buffer_);
+
+        // The path finder omits the world instance, which is the first level
+        // of a navigation history: it was pre-filled at construction
+        VolumePathFinder find_path{vols.host_ref(), scratch.subspan(1)};
+        auto remaining = find_path(uid);
+        path = SpanVolInst{scratch.data(), 1 + remaining.size()};
+    }
+    (*this)(path, touchable);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Initialize from a span of volume instances.
  *
- * Since the volume instances are allowed to be padded to better support GPU, a
- * null ID terminates the sequence. An empty input or one that starts with a
- * null ID indicates "outside".
+ * An empty input indicates "outside".
  */
-bool LevelTouchableUpdater::operator()(SpanVolInst ids,
-                                       GeantTouchableBase* touchable)
+void LevelTouchableUpdater::operator()(SpanVolInst ids,
+                                       GeantTouchableBase& touchable)
 {
-    CELER_EXPECT(touchable);
-
-    // Trim off trailing null volume instance IDs
-    while (!ids.empty() && !ids.back())
-    {
-        ids = ids.subspan(0, ids.size() - 1);
-    }
-
     // Use the volume instances to reconstruct a nav history
     update_history_(ids, nav_hist_.get());
 
     // Copy to the given touchable
-    touchable->UpdateYourself(nav_hist_->GetTopVolume(), nav_hist_.get());
-    return true;
+    touchable.UpdateYourself(nav_hist_->GetTopVolume(), nav_hist_.get());
 }
 
 //---------------------------------------------------------------------------//

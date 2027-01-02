@@ -40,6 +40,8 @@ struct ComparerTestResult
 {
     std::vector<int> ids;
     std::vector<double> distances;
+    int id;
+    double distance;
 };
 
 std::ostream& operator<<(std::ostream& os, PrintableTestResult const& result)
@@ -118,21 +120,42 @@ TEST(AssertionHelper, vector_soft_tolerance)
     VecDbl actual{1.01, 2.0};
 
     AssertionHelper accepted{"expected", "actual"};
-    EXPECT_TRUE(is_vec_soft_eq(accepted, "distances", expected, actual, 0.02));
+    EXPECT_TRUE(is_soft_eq(accepted, "distances", expected, actual, 0.02));
 
     AssertionHelper rejected{"expected", "actual"};
-    EXPECT_FALSE(
-        is_vec_soft_eq(rejected, "distances", expected, actual, 0.001));
+    EXPECT_FALSE(is_soft_eq(rejected, "distances", expected, actual, 0.001));
     ::testing::AssertionResult const& result = rejected;
     EXPECT_NE(std::string(result.message()).find("distances"),
               std::string::npos);
 }
 
+TEST(AssertionHelper, scalar_soft_tolerance)
+{
+    AssertionHelper accepted{"expected", "actual"};
+    EXPECT_TRUE(is_soft_eq(accepted, "distance", 1.0, 1.01, 0.02));
+
+    AssertionHelper rejected{"expected", "actual"};
+    EXPECT_FALSE(is_soft_eq(rejected, "distance", 1.0, 1.01, 0.001));
+    ::testing::AssertionResult const& result = rejected;
+    EXPECT_EQ(
+        R"(Expected: (expected) == (actual), but
+Value of: actual
+  Actual: 1.01
+Expected: expected
+Which is: 1
+   A - E: |0.01| > 1e-05
+ A/E - 1: |0.01| > 0.001
+   Field: distance
+)",
+        std::string(result.message()));
+}
+
 TEST(RefComparer, invoke_attribute)
 {
-    ComparerTestResult const expected{{1, 2}, {1.0}};
-    ComparerTestResult const actual_default{{1, 2}, {1.0 + 1e-13}};
-    ComparerTestResult const actual_tolerant{{1, 2}, {1.01}};
+    ComparerTestResult const expected{{1, 2}, {1.0}, 1, 1.0};
+    ComparerTestResult const actual_default{
+        {1, 2}, {1.0 + 1e-13}, 1, 1.0 + 1e-13};
+    ComparerTestResult const actual_tolerant{{1, 2}, {1.01}, 1, 1.01};
 
     AssertionHelper helper{"expected", "actual"};
     RefComparer<ComparerTestResult> compare_default{
@@ -141,6 +164,10 @@ TEST(RefComparer, invoke_attribute)
         compare_default.is_eq, ComparerTestResult, ids));
     EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR(
         compare_default.is_soft_eq, ComparerTestResult, distances));
+    EXPECT_TRUE(
+        CELER_INVOKE_TYPE_ATTR(compare_default.is_eq, ComparerTestResult, id));
+    EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR(
+        compare_default.is_soft_eq, ComparerTestResult, distance));
     EXPECT_TRUE(static_cast<bool>(compare_default));
 
     AssertionHelper tolerant_helper{"expected", "actual"};
@@ -148,9 +175,11 @@ TEST(RefComparer, invoke_attribute)
         tolerant_helper, expected, actual_tolerant};
     EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR_TOL(
         compare_tolerant.is_soft_eq, ComparerTestResult, distances, 0.02));
+    EXPECT_TRUE(CELER_INVOKE_TYPE_ATTR_TOL(
+        compare_tolerant.is_soft_eq, ComparerTestResult, distance, 0.02));
     EXPECT_TRUE(static_cast<bool>(compare_tolerant));
 
-    ComparerTestResult const actual_failed{{0, 2}, {1.5}};
+    ComparerTestResult const actual_failed{{0, 2}, {1.5}, 0, 1.5};
     AssertionHelper failed_helper{"expected", "actual"};
     RefComparer<ComparerTestResult> compare_failed{
         failed_helper, expected, actual_failed};
@@ -158,12 +187,18 @@ TEST(RefComparer, invoke_attribute)
         CELER_INVOKE_TYPE_ATTR(compare_failed.is_eq, ComparerTestResult, ids));
     EXPECT_FALSE(CELER_INVOKE_TYPE_ATTR(
         compare_failed.is_soft_eq, ComparerTestResult, distances));
+    EXPECT_FALSE(
+        CELER_INVOKE_TYPE_ATTR(compare_failed.is_eq, ComparerTestResult, id));
+    EXPECT_FALSE(CELER_INVOKE_TYPE_ATTR(
+        compare_failed.is_soft_eq, ComparerTestResult, distance));
     EXPECT_FALSE(static_cast<bool>(compare_failed));
 
     ::testing::AssertionResult const& failed_result = failed_helper;
     std::string const message{failed_result.message()};
     EXPECT_NE(message.find("ids"), std::string::npos);
     EXPECT_NE(message.find("distances"), std::string::npos);
+    EXPECT_NE(message.find("id"), std::string::npos);
+    EXPECT_NE(message.find("distance"), std::string::npos);
 }
 }  // namespace test
 
@@ -337,7 +372,7 @@ TEST(IsVecSoftEquiv, nested)
 
 // NOTE: these should fail to compile and produce relatively understandable
 // error messages.
-#if 0
+#ifdef CELERITAS_SHOULD_NOT_COMPILE
 //---------------------------------------------------------------------------//
 TEST(IsSoftEquiv, ints)
 {
@@ -347,8 +382,8 @@ TEST(IsSoftEquiv, ints)
 
 TEST(IsVecSoftEquiv, ints)
 {
-    const int a[] = {1,2,3,4};
-    const unsigned int b[] = {2,2,3,4};
+    int const a[] = {1, 2, 3, 4};
+    unsigned int const b[] = {2, 2, 3, 4};
 
     EXPECT_VEC_SOFT_EQ(b, a);
 }

@@ -26,7 +26,7 @@ namespace test
     }
     is_attr_eq(result, ...);
     is_soft_eq(result, ...);
-    is_vec_soft_eq(result, "bar", a.bar, b.bar);
+    is_soft_eq(result, "bar", a.bar, b.bar);
     return result;
  *  \endcode
  *
@@ -37,20 +37,22 @@ namespace test
 class AssertionHelper
 {
   public:
+    using GtestResult = ::testing::AssertionResult;
+
     // Construct with expected/actual expressions
     AssertionHelper(char const* expected_expr,
                     char const* actual_expr,
                     char const* tol_expr = default_tol_expr_);
 
     // Fail and return a streamable object
-    ::testing::AssertionResult& fail();
+    GtestResult& fail();
 
     // Check the sizes, returning success, adding failure message if not
     bool equal_size(std::size_t expected, std::size_t actual);
 
     //! Get the streamable assertion result
-    operator ::testing::AssertionResult const&() const { return result_; }
-    operator ::testing::AssertionResult&&() && { return std::move(result_); }
+    operator GtestResult const&() const { return result_; }
+    operator GtestResult&&() && { return std::move(result_); }
 
     //! Get the expected expression string
     char const* expected_expr() const { return expected_expr_; }
@@ -61,8 +63,14 @@ class AssertionHelper
     //! Get the tolerance expression string
     char const* tol_expr() const { return tol_expr_; }
 
+    //! Print for debugging
+    friend std::ostream& operator<<(std::ostream& os, AssertionHelper const& h)
+    {
+        return (os << h.result_.message());
+    }
+
   private:
-    ::testing::AssertionResult result_;
+    GtestResult result_;
     char const* expected_expr_;
     char const* actual_expr_;
     char const* tol_expr_;
